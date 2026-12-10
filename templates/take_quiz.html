@@ -1,0 +1,70 @@
+{% extends "base.html" %}{% block content %}
+<div class="quiz-header-bar">
+  <h2>{{ quiz.title }}</h2>
+  {% if time_limit > 0 %}
+  <div class="quiz-timer" id="quiz-timer" data-remaining="{{ time_remaining }}">
+    <i class="fa-solid fa-clock"></i>
+    <span id="timer-display">{{ "%02d:%02d"|format(time_remaining//60, time_remaining%60) }}</span>
+  </div>
+  {% endif %}
+</div>
+
+<form method="post" id="quiz-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for q in questions %}
+  <div class="card question-card">
+    <p class="question-text"><b>Q{{ loop.index }}:</b> {{ q.question }}</p>
+    <div class="options-list">
+      {% for opt in q.options.split('|') %}
+      <label class="option-label">
+        <input type="radio" name="q{{ q.id }}" value="{{ opt }}" required>
+        <span>{{ opt }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+  <button type="submit" class="btn-primary"><i class="fa-solid fa-paper-plane"></i> Submit Quiz</button>
+</form>
+
+{% if time_limit > 0 %}
+<script>
+  let timeRemaining = {{ time_remaining }};
+  const timerEl = document.getElementById('timer-display');
+  const timerBar = document.getElementById('quiz-timer');
+  const form = document.getElementById('quiz-form');
+  const totalTime = {{ time_limit * 60 }};
+
+  function updateTimer() {
+    const mins = Math.floor(timeRemaining / 60);
+    const secs = timeRemaining % 60;
+    timerEl.textContent = `${mins.toString().padStart(2,'0')}:${secs.toString().padStart(2,'0')}`;
+    
+    // Change color as time runs out
+    const pct = timeRemaining / totalTime;
+    if (pct <= 0.1) {
+      timerBar.style.background = '#fef2f2';
+      timerBar.style.borderColor = '#ef4444';
+      timerEl.style.color = '#ef4444';
+    } else if (pct <= 0.25) {
+      timerBar.style.background = '#fffbeb';
+      timerBar.style.borderColor = '#f59e0b';
+      timerEl.style.color = '#f59e0b';
+    }
+    
+    if (timeRemaining <= 0) {
+      clearInterval(timerInterval);
+      // Auto-submit
+      form.submit();
+    }
+    timeRemaining--;
+  }
+
+  const timerInterval = setInterval(updateTimer, 1000);
+  updateTimer(); // Initial call
+
+  // Cleanup on submit
+  form.addEventListener('submit', () => clearInterval(timerInterval));
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}
+<h2>Reset Password</h2>
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input name="password" type="password" placeholder="New password" required>
+<button>Reset Password</button>
+</form>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}{% block content %}
+<div class="quiz-header-bar">
+  <div>
+    <h2>{{ quiz.title }}</h2>
+    <span class="quiz-code">Code: {{ quiz.code }}</span>
+    {% if quiz.time_limit and quiz.time_limit > 0 %}
+    <span class="quiz-time-limit"><i class="fa-solid fa-clock"></i> Time Limit: {{ quiz.time_limit }} minutes</span>
+    {% else %}
+    <span class="quiz-time-limit no-limit"><i class="fa-solid fa-infinity"></i> No Time Limit</span>
+    {% endif %}
+  </div>
+  <a href="{{ url_for('dashboard') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back</a>
+</div>
+
+{% if questions %}
+<div class="quiz-stats">
+  {% for q in questions %}
+  <div class="card quiz-card">
+    <div class="quiz-header">
+      <h4>Question {{ loop.index }}</h4>
+    </div>
+    <div class="quiz-meta">
+      <p>{{ q.question }}</p>
+      {% set opts = q.options.split('|') %}
+      <ul class="options-list">
+        {% for opt in opts %}
+        <li{% if opt == q.answer %} class="correct-answer"{% endif %}>{{ opt }}{% if opt == q.answer %} <i class="fa-solid fa-check" style="color:#28a745;"></i>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <p>No questions in this quiz yet.</p>
+</div>
+{% endif %}
+{% endblock %}

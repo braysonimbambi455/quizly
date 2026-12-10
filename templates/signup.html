@@ -1,0 +1,116 @@
+{% extends "base.html" %}{% block content %}
+<h2>Create an account</h2>
+
+<div class="role-toggle">
+  <button type="button" class="role-btn active" data-role="student" onclick="showRole('student')">
+    <i class="fa-solid fa-graduation-cap"></i> I'm a Student
+  </button>
+  <button type="button" class="role-btn" data-role="educator" onclick="showRole('educator')">
+    <i class="fa-solid fa-chalkboard-user"></i> I'm an Educator
+  </button>
+</div>
+
+<!-- Student signup form -->
+<form method="post" action="{{ url_for('signup') }}" id="student-form" class="signup-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="role" value="student">
+  <p class="form-hint">Create a student account to join quizzes using a code from your lecturer.</p>
+
+  <label for="s_username">Username</label>
+  <input id="s_username" name="username" placeholder="3-30 letters, numbers, or underscores"
+         value="{{ request.form.get('username','') if request.form.get('role')=='student' else '' }}" required>
+
+  <label for="s_full_name">Full official name</label>
+  <input id="s_full_name" name="full_name" placeholder="e.g. Jane Wanjiku"
+         value="{{ request.form.get('full_name','') if request.form.get('role')=='student' else '' }}" required>
+
+  <label for="s_email">Email</label>
+  <input id="s_email" name="email" type="email" placeholder="you@example.com"
+         value="{{ request.form.get('email','') if request.form.get('role')=='student' else '' }}" required>
+
+  <label for="s_institution">Institution</label>
+  <input id="s_institution" name="institution" placeholder="University or school name"
+         value="{{ request.form.get('institution','') if request.form.get('role')=='student' else '' }}">
+
+  <label for="s_reg_number">Registration number</label>
+  <input id="s_reg_number" name="reg_number" placeholder="e.g. CS/2024/001"
+         value="{{ request.form.get('reg_number','') if request.form.get('role')=='student' else '' }}" required>
+
+  <label for="s_password">Password</label>
+  <input id="s_password" name="password" type="password"
+         placeholder="At least 8 characters, with uppercase, lowercase and a number" required>
+
+  <button type="submit" class="btn-primary">Create student account</button>
+</form>
+
+<!-- Educator signup form -->
+<form method="post" action="{{ url_for('signup') }}" id="educator-form" class="signup-form" style="display:none;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="role" value="lecturer">
+  <p class="form-hint">Create an educator account to build quizzes and view student results.</p>
+
+  <label for="e_title">Your title</label>
+  <select id="e_title" name="role_select" onchange="document.querySelector('#educator-form input[name=role]').value = this.value">
+    <option value="lecturer" {% if request.form.get('role') in ('lecturer','') %}selected{% endif %}>Lecturer</option>
+    <option value="teacher" {% if request.form.get('role')=='teacher' %}selected{% endif %}>Teacher</option>
+    <option value="educator" {% if request.form.get('role')=='educator' %}selected{% endif %}>Educator</option>
+    <option value="instructor" {% if request.form.get('role')=='instructor' %}selected{% endif %}>Instructor</option>
+    <option value="professor" {% if request.form.get('role')=='professor' %}selected{% endif %}>Professor</option>
+    <option value="tutor" {% if request.form.get('role')=='tutor' %}selected{% endif %}>Tutor</option>
+  </select>
+
+  <label for="e_username">Username</label>
+  <input id="e_username" name="username" placeholder="3-30 letters, numbers, or underscores"
+         value="{{ request.form.get('username','') if request.form.get('role') in ('lecturer','teacher','educator','instructor','professor','tutor') else '' }}" required>
+
+  <label for="e_full_name">Full official name</label>
+  <input id="e_full_name" name="full_name" placeholder="e.g. Dr. John Kamau"
+         value="{{ request.form.get('full_name','') if request.form.get('role') in ('lecturer','teacher','educator','instructor','professor','tutor') else '' }}" required>
+
+  <label for="e_email">Institutional email</label>
+  <input id="e_email" name="email" type="email" placeholder="you@university.ac.ke"
+         value="{{ request.form.get('email','') if request.form.get('role') in ('lecturer','teacher','educator','instructor','professor','tutor') else '' }}" required>
+
+  <label for="e_institution">Institution</label>
+  <input id="e_institution" name="institution" placeholder="University or school name"
+         value="{{ request.form.get('institution','') if request.form.get('role') in ('lecturer','teacher','educator','instructor','professor','tutor') else '' }}" required>
+
+  <label for="e_password">Password</label>
+  <input id="e_password" name="password" type="password"
+         placeholder="At least 8 characters, with uppercase, lowercase and a number" required>
+
+  <button type="submit" class="btn-primary">Create educator account</button>
+</form>
+
+<p style="margin-top:16px;">
+  Already have an account? <a href="{{ url_for('login') }}">Log in</a>
+  &nbsp;|&nbsp; <a href="{{ url_for('forgot') }}">Forgot password?</a>
+</p>
+
+<script>
+  function showRole(role) {
+    document.getElementById('student-form').style.display = (role === 'student') ? '' : 'none';
+    document.getElementById('educator-form').style.display = (role === 'educator') ? '' : 'none';
+    document.querySelectorAll('.role-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.role === role);
+    });
+  }
+
+  // On page load, show whichever form matches the last submitted role, if any
+  {% if request.method == 'POST' and request.form.get('role') != 'student' %}
+    showRole('educator');
+  {% else %}
+    showRole('student');
+  {% endif %}
+</script>
+
+<style>
+  .role-toggle{display:flex;gap:12px;margin:16px 0 24px;}
+  .role-btn{flex:1;padding:16px;border:2px solid #e8e8ee;background:#fff;border-radius:12px;font-size:15px;font-weight:600;color:#555;cursor:pointer;transition:all .2s;}
+  .role-btn:hover{border-color:#0d9488;}
+  .role-btn.active{border-color:#0d9488;background:#f0fdf4;color:#064e3b;}
+  .role-btn i{margin-right:8px;}
+  .signup-form label{font-weight:600;color:#064e3b;display:block;margin-top:12px;}
+  .form-hint{color:#666;font-size:14px;margin:8px 0 16px;}
+</style>
+{% endblock %}

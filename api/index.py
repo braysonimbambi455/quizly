@@ -1,0 +1,786 @@
+import os, secrets, string, datetime, re
+import psycopg2
+from psycopg2.extras import RealDictCursor
+from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.security import generate_password_hash, check_password_hash
+from dotenv import load_dotenv
+from werkzeug.middleware.proxy_fix import ProxyFix
+
+load_dotenv()
+DATABASE_URL = os.environ.get("DATABASE_URL")
+
+app = Flask(__name__, template_folder='../templates', static_folder='../static')
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+app.config.update(
+    SECRET_KEY=os.environ["SECRET_KEY"],
+    SESSION_COOKIE_SECURE=False,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    WTF_CSRF_SSL_STRICT=False,
+    WTF_CSRF_ENABLED=False,
+)
+csrf = CSRFProtect(app)
+EDUCATOR_ROLES = {"lecturer", "educator", "teacher", "instructor", "professor", "tutor"}
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,30}$")
+PASSWORD_MIN_LEN = 8
+QUIZ_CODE_RE = re.compile(r"^[A-Z0-9]{6}$")
+FULL_NAME_RE = re.compile(r"^[A-Za-z\s.'-]{2,100}$")
+
+def validate_email(email):
+    return bool(EMAIL_RE.match(email))
+
+def validate_username(username):
+    return bool(USERNAME_RE.match(username))
+
+def validate_password(password):
+    if len(password) < PASSWORD_MIN_LEN:
+        return False, f"Password must be at least {PASSWORD_MIN_LEN} characters"
+    if not re.search(r"[A-Z]", password):
+        return False, "Password must contain at least one uppercase letter"
+    if not re.search(r"[a-z]", password):
+        return False, "Password must contain at least one lowercase letter"
+    if not re.search(r"\d", password):
+        return False, "Password must contain at least one number"
+    return True, ""
+
+def validate_full_name(name):
+    return bool(FULL_NAME_RE.match(name))
+
+def validate_quiz_code(code):
+    return bool(QUIZ_CODE_RE.match(code))
+
+def validate_quiz_title(title):
+    return 3 <= len(title.strip()) <= 100
+
+def validate_question(text):
+    return 5 <= len(text.strip()) <= 500
+
+def validate_option(opt):
+    return 1 <= len(opt.strip()) <= 200
+
+def sanitize_input(text, max_len=1000):
+    text = text.strip()[:max_len]
+    return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace('"', "&quot;").replace("'", "&#x27;"))
+
+def db():
+    return psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
+
+def init_db():
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            username TEXT UNIQUE NOT NULL,
+            password TEXT NOT NULL,
+            role TEXT NOT NULL,
+            email TEXT,
+            institution TEXT,
+            reg_number TEXT,
+            full_name TEXT
+        );
+        CREATE TABLE IF NOT EXISTS quizzes (
+            id SERIAL PRIMARY KEY,
+            code TEXT UNIQUE NOT NULL,
+            title TEXT NOT NULL,
+            lecturer_id INTEGER NOT NULL REFERENCES users(id),
+            time_limit INTEGER DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS questions (
+            id SERIAL PRIMARY KEY,
+            quiz_id INTEGER NOT NULL REFERENCES quizzes(id),
+            question TEXT NOT NULL,
+            options TEXT NOT NULL,
+            answer TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS results (
+            id SERIAL PRIMARY KEY,
+            quiz_id INTEGER NOT NULL REFERENCES quizzes(id),
+            student_id INTEGER NOT NULL REFERENCES users(id),
+            score INTEGER NOT NULL,
+            total INTEGER NOT NULL,
+            taken_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(quiz_id, student_id)
+        );
+        CREATE TABLE IF NOT EXISTS student_answers (
+            id SERIAL PRIMARY KEY,
+            result_id INTEGER NOT NULL REFERENCES results(id),
+            question_id INTEGER NOT NULL REFERENCES questions(id),
+            chosen_answer TEXT,
+            is_correct INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS reset_tokens (
+            token TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            expires TEXT NOT NULL
+        );
+        """)
+        c.commit()
+
+init_db()
+
+def gen_code():
+    return ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
+
+@app.route("/")
+def index():
+    if "user_id" in session:
+        return redirect(url_for("dashboard"))
+    return render_template("home.html")
+
+@app.route("/about")
+def about():
+    return render_template("about.html")
+
+@app.route("/contact", methods=["GET", "POST"])
+def contact():
+    if request.method == "POST":
+        name = sanitize_input(request.form.get("name", ""))
+        email = sanitize_input(request.form.get("email", ""))
+        subject = sanitize_input(request.form.get("subject", ""))
+        message = sanitize_input(request.form.get("message", ""))
+
+        errors = []
+        if not name or len(name) < 2:
+            errors.append("Please enter your name")
+        if not validate_email(email):
+            errors.append("Invalid email format")
+        if not subject or len(subject) < 3:
+            errors.append("Please enter a subject")
+        if not message or len(message) < 10:
+            errors.append("Message must be at least 10 characters")
+
+        if errors:
+            for e in errors:
+                flash(e, "error")
+            return redirect(url_for("contact"))
+
+        flash("Thank you for your message. We'll get back to you soon.", "success")
+        return redirect(url_for("contact"))
+
+    return render_template("contact.html")
+
+@app.route("/signup", methods=["GET", "POST"])
+def signup():
+    if request.method == "POST":
+        u = sanitize_input(request.form.get("username", ""))
+        full_name = sanitize_input(request.form.get("full_name", ""))
+        email = sanitize_input(request.form.get("email", ""))
+        institution = sanitize_input(request.form.get("institution", ""))
+        reg_number = sanitize_input(request.form.get("reg_number", ""))
+        p = request.form.get("password", "")
+        role = request.form.get("role", "")
+
+        errors = []
+        if not validate_username(u):
+            errors.append("Username must be 3-30 alphanumeric characters or underscores")
+        if not validate_full_name(full_name):
+            errors.append("Full name must be 2-100 letters, spaces, dots, apostrophes, or hyphens")
+        if not validate_email(email):
+            errors.append("Invalid email format")
+        ok, msg = validate_password(p)
+        if not ok:
+            errors.append(msg)
+        if role not in EDUCATOR_ROLES and role != "student":
+            errors.append("Invalid role")
+
+        if errors:
+            for e in errors:
+                flash(e, "error")
+            return redirect(url_for("signup"))
+        try:
+            hashed_pw = generate_password_hash(p)
+            with db() as c:
+                cur = c.cursor()
+                cur.execute(
+                    "INSERT INTO users(username,password,role,email,institution,reg_number,full_name) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                    (u, hashed_pw, role, email, institution, reg_number, full_name))
+                c.commit()
+            flash("Account created. Please log in.", "success")
+            return redirect(url_for("login"))
+        except psycopg2.IntegrityError:
+            flash("Username or email taken", "error")
+            return redirect(url_for("signup"))
+    return render_template("signup.html")
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        u = sanitize_input(request.form.get("username", ""))
+        p = request.form.get("password", "")
+        if not u or not p:
+            flash("Username/email and password required", "error")
+            return redirect(url_for("login"))
+        with db() as c:
+            cur = c.cursor()
+            cur.execute("SELECT * FROM users WHERE username=%s OR email=%s", (u, u))
+            user = cur.fetchone()
+        if user and check_password_hash(user["password"], p):
+            session["user_id"] = user["id"]
+            session["username"] = user["username"]
+            session["full_name"] = user["full_name"] or user["username"]
+            session["role"] = user["role"]
+            return redirect(url_for("dashboard"))
+        flash("Invalid credentials", "error")
+    return render_template("login.html")
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("index"))
+
+@app.route("/forgot", methods=["GET", "POST"])
+def forgot():
+    if request.method == "POST":
+        email = sanitize_input(request.form.get("email", ""))
+        if not validate_email(email):
+            flash("Invalid email format", "error")
+            return redirect(url_for("forgot"))
+        with db() as c:
+            cur = c.cursor()
+            cur.execute("SELECT * FROM users WHERE email=%s", (email,))
+            user = cur.fetchone()
+        if user:
+            token = secrets.token_urlsafe(32)
+            exp = (datetime.datetime.now() + datetime.timedelta(hours=1)).isoformat()
+            with db() as c:
+                cur = c.cursor()
+                cur.execute(
+                    "INSERT INTO reset_tokens(token,user_id,expires) VALUES (%s,%s,%s)",
+                    (token, user["id"], exp))
+                c.commit()
+            flash(f"Reset link: /reset/{token}", "success")
+        else:
+            flash("If email exists, reset link sent.", "success")
+        return redirect(url_for("login"))
+    return render_template("forgot.html")
+
+@app.route("/reset/<token>", methods=["GET", "POST"])
+def reset(token):
+    token = sanitize_input(token)
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM reset_tokens WHERE token=%s", (token,))
+        rt = cur.fetchone()
+    if not rt or datetime.datetime.fromisoformat(rt["expires"]) < datetime.datetime.now():
+        flash("Invalid or expired token", "error")
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        p = request.form.get("password", "")
+        ok, msg = validate_password(p)
+        if not ok:
+            flash(msg, "error")
+            return redirect(url_for("reset", token=token))
+        hashed_pw = generate_password_hash(p)
+        with db() as c:
+            cur = c.cursor()
+            cur.execute("UPDATE users SET password=%s WHERE id=%s", (hashed_pw, rt["user_id"]))
+            cur.execute("DELETE FROM reset_tokens WHERE token=%s", (token,))
+            c.commit()
+        flash("Password updated. Please log in.", "success")
+        return redirect(url_for("login"))
+    return render_template("reset.html", token=token)
+
+@app.route("/dashboard")
+def dashboard():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    if session["role"] != "student":
+        with db() as c:
+            cur = c.cursor()
+            cur.execute("SELECT * FROM quizzes WHERE lecturer_id=%s", (session["user_id"],))
+            quizzes = cur.fetchall()
+            cur.execute("""SELECT COUNT(*) AS cnt FROM results r
+                JOIN quizzes q ON r.quiz_id=q.id WHERE q.lecturer_id=%s""",
+                (session["user_id"],))
+            total_attempts = cur.fetchone()["cnt"]
+            cur.execute("""SELECT COUNT(*) AS cnt FROM questions q2
+                JOIN quizzes q ON q2.quiz_id=q.id WHERE q.lecturer_id=%s""",
+                (session["user_id"],))
+            total_questions = cur.fetchone()["cnt"]
+            quiz_data = []
+            for q in quizzes:
+                cur.execute("SELECT COUNT(*) AS cnt FROM results WHERE quiz_id=%s", (q["id"],))
+                attempt_count = cur.fetchone()["cnt"]
+                cur.execute("SELECT COUNT(*) AS cnt FROM questions WHERE quiz_id=%s", (q["id"],))
+                question_count = cur.fetchone()["cnt"]
+                quiz_data.append({
+                    "id": q["id"], "title": q["title"], "code": q["code"],
+                    "time_limit": q["time_limit"] if q.get("time_limit") else 0,
+                    "attempt_count": attempt_count, "question_count": question_count,
+                })
+        return render_template("lecturer_dashboard.html", quizzes=quiz_data,
+                               total_attempts=total_attempts, total_questions=total_questions,
+                               role=session["role"])
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT COUNT(*) AS cnt FROM results WHERE student_id=%s", (session["user_id"],))
+        total_quizzes_taken = cur.fetchone()["cnt"]
+        cur.execute("SELECT AVG(score*1.0/total*100) AS avg FROM results WHERE student_id=%s",
+                    (session["user_id"],))
+        avg_score = cur.fetchone()["avg"]
+        cur.execute("""SELECT COUNT(*) AS cnt FROM results
+            WHERE student_id=%s AND score*1.0/total >= 0.5""", (session["user_id"],))
+        certificates_earned = cur.fetchone()["cnt"]
+        cur.execute("""SELECT r.*, q.title, q.code FROM results r
+            JOIN quizzes q ON r.quiz_id=q.id WHERE r.student_id=%s
+            ORDER BY r.taken_at DESC LIMIT 5""", (session["user_id"],))
+        recent_results = cur.fetchall()
+    return render_template("student_dashboard.html",
+                           total_quizzes_taken=total_quizzes_taken,
+                           avg_score=avg_score or 0,
+                           certificates_earned=certificates_earned,
+                           recent_results=recent_results)
+
+@app.route("/quiz/create", methods=["GET", "POST"])
+def create_quiz():
+    if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        title = sanitize_input(request.form.get("title", ""))
+        if not validate_quiz_title(title):
+            flash("Quiz title must be 3-100 characters", "error")
+            return redirect(url_for("create_quiz"))
+        time_limit = request.form.get("time_limit", "0")
+        try:
+            time_limit = int(time_limit)
+            if time_limit < 0 or time_limit > 300:
+                time_limit = 0
+        except ValueError:
+            time_limit = 0
+
+        questions = []
+        i = 0
+        while True:
+            qtext = request.form.get(f"q{i}")
+            if qtext is None:
+                break
+            qtext = sanitize_input(qtext)
+            opts = [sanitize_input(request.form.get(f"q{i}_o{j}", "")) for j in range(4)]
+            ans = sanitize_input(request.form.get(f"q{i}_ans", ""))
+            if qtext.strip():
+                if not validate_question(qtext):
+                    flash(f"Question {i+1}: must be 5-500 characters", "error")
+                    return redirect(url_for("create_quiz"))
+                if not all(validate_option(o) for o in opts):
+                    flash(f"Question {i+1}: each option must be 1-200 characters", "error")
+                    return redirect(url_for("create_quiz"))
+                if ans not in opts:
+                    flash(f"Question {i+1}: answer must match one of the options", "error")
+                    return redirect(url_for("create_quiz"))
+                questions.append((qtext, "|".join(opts), ans))
+            i += 1
+
+        if not questions:
+            flash("At least one question required", "error")
+            return redirect(url_for("create_quiz"))
+
+        code = gen_code()
+        with db() as c:
+            cur = c.cursor()
+            cur.execute(
+                "INSERT INTO quizzes(code,title,lecturer_id,time_limit) VALUES (%s,%s,%s,%s) RETURNING id",
+                (code, title, session["user_id"], time_limit))
+            qid = cur.fetchone()["id"]
+            for (qt, o, a) in questions:
+                cur.execute(
+                    "INSERT INTO questions(quiz_id,question,options,answer) VALUES (%s,%s,%s,%s)",
+                    (qid, qt, o, a))
+            c.commit()
+        flash(f"Quiz created. Share code: {code}", "success")
+        return redirect(url_for("dashboard"))
+    return render_template("create_quiz.html")
+
+@app.route("/quiz/enter", methods=["POST"])
+def enter_quiz():
+    if "user_id" not in session or session["role"] != "student":
+        return redirect(url_for("login"))
+    code = sanitize_input(request.form.get("code", "")).upper()
+    if not validate_quiz_code(code):
+        flash("Invalid quiz code format (6 uppercase letters/numbers)", "error")
+        return redirect(url_for("dashboard"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE code=%s", (code,))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Invalid code", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("SELECT * FROM results WHERE quiz_id=%s AND student_id=%s",
+                    (quiz["id"], session["user_id"]))
+        r = cur.fetchone()
+    if r:
+        flash("Already taken this quiz", "error")
+        return redirect(url_for("dashboard"))
+    session[f"quiz_start_{quiz['id']}"] = datetime.datetime.now().isoformat()
+    return redirect(url_for("take_quiz", code=code))
+
+@app.route("/quiz/<code>", methods=["GET", "POST"])
+@csrf.exempt
+def take_quiz(code):
+    if "user_id" not in session or session["role"] != "student":
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE code=%s", (code.upper(),))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("SELECT * FROM questions WHERE quiz_id=%s", (quiz["id"],))
+        qs = cur.fetchall()
+
+    time_limit = quiz["time_limit"] if quiz["time_limit"] else 0
+    start_time_str = session.get(f"quiz_start_{quiz['id']}")
+    time_remaining = time_limit * 60 if time_limit > 0 else None
+
+    if start_time_str and time_limit > 0:
+        start_time = datetime.datetime.fromisoformat(start_time_str)
+        elapsed = (datetime.datetime.now() - start_time).total_seconds()
+        time_remaining = max(0, time_limit * 60 - int(elapsed))
+        if time_remaining <= 0:
+            with db() as c:
+                cur = c.cursor()
+                cur.execute(
+                    "INSERT INTO results(quiz_id,student_id,score,total) VALUES (%s,%s,%s,%s) RETURNING id",
+                    (quiz["id"], session["user_id"], 0, len(qs)))
+                result_id = cur.fetchone()["id"]
+                for q in qs:
+                    cur.execute(
+                        "INSERT INTO student_answers(result_id,question_id,chosen_answer,is_correct) "
+                        "VALUES (%s,%s,%s,%s)", (result_id, q["id"], None, 0))
+                c.commit()
+            session.pop(f"quiz_start_{quiz['id']}", None)
+            flash("Time expired. Quiz auto-submitted.", "error")
+            return redirect(url_for("result", code=code))
+
+    if request.method == "POST":
+        score = 0
+        with db() as c:
+            cur = c.cursor()
+            cur.execute(
+                "INSERT INTO results(quiz_id,student_id,score,total) VALUES (%s,%s,%s,%s) RETURNING id",
+                (quiz["id"], session["user_id"], 0, len(qs)))
+            result_id = cur.fetchone()["id"]
+            for q in qs:
+                chosen = request.form.get(f"q{q['id']}")
+                is_correct = 1 if chosen == q["answer"] else 0
+                if is_correct:
+                    score += 1
+                cur.execute(
+                    "INSERT INTO student_answers(result_id,question_id,chosen_answer,is_correct) "
+                    "VALUES (%s,%s,%s,%s)", (result_id, q["id"], chosen, is_correct))
+            cur.execute("UPDATE results SET score=%s WHERE id=%s", (score, result_id))
+            c.commit()
+        session.pop(f"quiz_start_{quiz['id']}", None)
+        return redirect(url_for("result", code=code))
+    return render_template("take_quiz.html", quiz=quiz, questions=qs,
+                           time_limit=time_limit, time_remaining=time_remaining)
+
+@app.route("/result/<code>")
+def result(code):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE code=%s", (code.upper(),))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("SELECT * FROM results WHERE quiz_id=%s AND student_id=%s",
+                    (quiz["id"], session["user_id"]))
+        r = cur.fetchone()
+        if not r:
+            flash("You have not taken this quiz", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("""SELECT q.*, sa.chosen_answer, sa.is_correct
+            FROM questions q
+            LEFT JOIN student_answers sa ON q.id = sa.question_id AND sa.result_id = %s
+            WHERE q.quiz_id = %s ORDER BY q.id""", (r["id"], quiz["id"]))
+        questions = cur.fetchall()
+    circumference = 2 * 3.14159 * 54
+    return render_template("result.html", quiz=quiz, result=r,
+                           username=session.get("username"),
+                           code=code, circumference=circumference, questions=questions)
+
+@app.route("/results")
+def results_history():
+    if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("""SELECT r.*, q.title, q.code, u.username, u.full_name,
+                u.institution, u.reg_number
+            FROM results r
+            JOIN quizzes q ON r.quiz_id=q.id
+            JOIN users u ON r.student_id=u.id
+            WHERE q.lecturer_id=%s ORDER BY r.taken_at DESC""",
+            (session["user_id"],))
+        rows = cur.fetchall()
+    return render_template("results.html", rows=rows)
+
+@app.route("/quiz/<int:qid>/results")
+def quiz_results(qid):
+    if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE id=%s AND lecturer_id=%s",
+                    (qid, session["user_id"]))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("""SELECT r.*, u.username, u.full_name, u.reg_number, u.institution
+            FROM results r JOIN users u ON r.student_id=u.id
+            WHERE r.quiz_id=%s ORDER BY r.score DESC, r.taken_at""", (qid,))
+        rows = cur.fetchall()
+        cur.execute("""SELECT COUNT(*) as total_students,
+            AVG(score*1.0/total*100) as avg_percentage,
+            MAX(score) as max_score,
+            MIN(score) as min_score
+            FROM results WHERE quiz_id=%s""", (qid,))
+        stats = cur.fetchone()
+    return render_template("quiz_results.html", quiz=quiz, rows=rows, stats=stats)
+
+@app.route("/quiz/<int:qid>/questions")
+def view_questions(qid):
+    if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE id=%s AND lecturer_id=%s",
+                    (qid, session["user_id"]))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("SELECT * FROM questions WHERE quiz_id=%s", (qid,))
+        questions = cur.fetchall()
+    return render_template("view_questions.html", quiz=quiz, questions=questions)
+
+@app.route("/quiz/<int:qid>/delete", methods=["POST"])
+def delete_quiz(qid):
+    if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT id FROM quizzes WHERE id=%s AND lecturer_id=%s",
+                    (qid, session["user_id"]))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("""DELETE FROM student_answers WHERE result_id IN
+                     (SELECT id FROM results WHERE quiz_id=%s)""", (qid,))
+        cur.execute("DELETE FROM results WHERE quiz_id=%s", (qid,))
+        cur.execute("DELETE FROM questions WHERE quiz_id=%s", (qid,))
+        cur.execute("DELETE FROM quizzes WHERE id=%s AND lecturer_id=%s",
+                    (qid, session["user_id"]))
+        c.commit()
+    flash("Quiz deleted", "success")
+    return redirect(url_for("dashboard"))
+
+@app.route("/certificate/<code>")
+def certificate_pdf(code):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE code=%s", (code.upper(),))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("SELECT * FROM results WHERE quiz_id=%s AND student_id=%s",
+                    (quiz["id"], session["user_id"]))
+        r = cur.fetchone()
+        if not r:
+            flash("You have not taken this quiz", "error")
+            return redirect(url_for("dashboard"))
+
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.colors import HexColor
+    from flask import Response
+    import io
+
+    buf = io.BytesIO()
+    cv = canvas.Canvas(buf, pagesize=letter)
+    width, height = letter
+
+    cv.setFillColor(HexColor("#0d9488"))
+    cv.rect(0, height - 120, width, 120, fill=1, stroke=0)
+
+    cv.setFillColor(HexColor("#ffffff"))
+    cv.setFont("Helvetica-Bold", 28)
+    cv.drawCentredString(width / 2, height - 70, "Certificate of Achievement")
+
+    badge_path = os.path.join(os.path.dirname(__file__), '..', 'static', 'badge.jpg')
+    badge_size = 240
+    badge_x = (width - badge_size) / 2
+    badge_y = height - 280
+    if os.path.exists(badge_path):
+        try:
+            cv.drawImage(badge_path, badge_x, badge_y, width=badge_size,
+                         height=badge_size, preserveAspectRatio=True, mask='auto')
+        except Exception:
+            pass
+
+    percentage = (r['score'] * 1.0 / r['total']) * 100 if r['total'] else 0
+    if percentage >= 80:
+        grade = "A"
+    elif percentage >= 65:
+        grade = "B"
+    elif percentage >= 50:
+        grade = "C"
+    elif percentage >= 40:
+        grade = "D"
+    else:
+        grade = "E"
+
+    cv.setFillColor(HexColor("#8B6914"))
+    cv.setFont("Helvetica-Bold", 20)
+    cv.drawCentredString(width / 2, badge_y - 40, f"GRADE: {grade}")
+    cv.setFont("Helvetica", 16)
+    cv.drawCentredString(width / 2, badge_y - 65, f"{percentage:.0f}%")
+
+    cv.setFillColor(HexColor("#333333"))
+    cv.setFont("Helvetica-Bold", 22)
+    cv.drawCentredString(width / 2, height - 540, "Congratulations!")
+
+    cv.drawCentredString(width / 2, height - 410, session.get("full_name") or session['username'])
+    cv.setFont("Helvetica-Bold", 16)
+    cv.drawCentredString(width / 2, height - 460,
+                         f"You scored {r['score']}/{r['total']} ({percentage:.0f}%)")
+    cv.setFont("Helvetica", 14)
+    cv.drawCentredString(width / 2, height - 500, "in")
+    cv.setFont("Helvetica-Bold", 16)
+    cv.drawCentredString(width / 2, height - 530, quiz['title'])
+
+    cv.setFont("Helvetica", 11)
+    cv.setFillColor(HexColor("#888888"))
+    cv.drawCentredString(width / 2, height - 600, f"Completed on: {r['taken_at']}")
+    cv.drawCentredString(width / 2, height - 620, f"Quiz Code: {quiz['code']}")
+
+    cv.setStrokeColor(HexColor("#0d9488"))
+    cv.setLineWidth(2)
+    cv.line(100, 100, width - 100, 100)
+
+    cv.save()
+    buf.seek(0)
+    return Response(buf.getvalue(), mimetype="application/pdf",
+                    headers={"Content-Disposition": f"attachment;filename=certificate_{code}.pdf"})
+
+@app.route("/certificate/preview/<code>")
+def certificate_preview(code):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE code=%s", (code.upper(),))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("SELECT * FROM results WHERE quiz_id=%s AND student_id=%s",
+                    (quiz["id"], session["user_id"]))
+        r = cur.fetchone()
+        if not r:
+            flash("You have not taken this quiz", "error")
+            return redirect(url_for("dashboard"))
+    percentage = (r['score'] * 1.0 / r['total']) * 100 if r['total'] else 0
+    if percentage >= 80:
+        grade = "A"
+    elif percentage >= 65:
+        grade = "B"
+    elif percentage >= 50:
+        grade = "C"
+    elif percentage >= 40:
+        grade = "D"
+    else:
+        grade = "E"
+    return render_template("certificate_preview.html", quiz=quiz, result=r,
+                           username=session.get("full_name") or session["username"],
+                           percentage=percentage, grade=grade)
+
+@app.route("/my-results")
+def my_results():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("""SELECT r.*, q.title, q.code FROM results r
+            JOIN quizzes q ON r.quiz_id=q.id WHERE r.student_id=%s
+            ORDER BY r.taken_at DESC""", (session["user_id"],))
+        rows = cur.fetchall()
+    return render_template("my_results.html", rows=rows)
+
+@app.route("/profile", methods=["GET", "POST"])
+def profile():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        username = sanitize_input(request.form.get("username", ""))
+        full_name = sanitize_input(request.form.get("full_name", ""))
+        email = sanitize_input(request.form.get("email", ""))
+        institution = sanitize_input(request.form.get("institution", ""))
+        reg_number = (sanitize_input(request.form.get("reg_number", ""))
+                      if session.get("role") == "student" else "")
+        password = request.form.get("password", "")
+
+        errors = []
+        if not validate_username(username):
+            errors.append("Username must be 3-30 alphanumeric characters or underscores")
+        if not validate_full_name(full_name):
+            errors.append("Full name must be 2-100 letters, spaces, dots, apostrophes, or hyphens")
+        if not validate_email(email):
+            errors.append("Invalid email format")
+        if password:
+            ok, msg = validate_password(password)
+            if not ok:
+                errors.append(msg)
+
+        if errors:
+            for e in errors:
+                flash(e, "error")
+            return redirect(url_for("profile"))
+
+        try:
+            with db() as c:
+                cur = c.cursor()
+                if password:
+                    hashed_pw = generate_password_hash(password)
+                    cur.execute("""UPDATE users SET username=%s, email=%s, password=%s,
+                                 institution=%s, reg_number=%s, full_name=%s WHERE id=%s""",
+                                (username, email, hashed_pw, institution, reg_number,
+                                 full_name, session["user_id"]))
+                else:
+                    cur.execute("""UPDATE users SET username=%s, email=%s, institution=%s,
+                                 reg_number=%s, full_name=%s WHERE id=%s""",
+                                (username, email, institution, reg_number,
+                                 full_name, session["user_id"]))
+                c.commit()
+        except psycopg2.IntegrityError:
+            flash("Username or email taken", "error")
+            return redirect(url_for("profile"))
+
+        session["username"] = username
+        session["full_name"] = full_name or username
+        flash("Profile updated", "success")
+        return redirect(url_for("profile"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM users WHERE id=%s", (session["user_id"],))
+        user = cur.fetchone()
+    return render_template("profile.html", user=user)
+
+if __name__ == "__main__":
+    app.run(debug=True)
+    application = app

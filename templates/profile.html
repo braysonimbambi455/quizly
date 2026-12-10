@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block content %}
+<h2>My Profile</h2>
+<form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input name="username" value="{{user.username}}" placeholder="Username" required>
+<input name="full_name" value="{{user.full_name or ''}}" placeholder="Full official name" required>
+<input name="email" type="email" value="{{user.email or ''}}" placeholder="Email" required>
+<input name="institution" value="{{user.institution or ''}}" placeholder="Institution (optional)">
+{% if session.get('role') == 'student' %}
+<input name="reg_number" value="{{user.reg_number or ''}}" placeholder="Registration number (optional)">
+{% endif %}
+<input name="password" type="password" placeholder="New password (leave blank to keep)">
+<button>Save</button>
+</form>
+<p><a href="{{ url_for('dashboard') }}">Back</a></p>
+{% endblock %}

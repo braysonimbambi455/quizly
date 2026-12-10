@@ -1,0 +1,84 @@
+{% extends "base.html" %}{% block content %}
+<div class="dashboard-header">
+  <div>
+    <h2>Student Dashboard</h2>
+    <p class="dashboard-subtitle">Welcome back, {{ session.get('full_name') or session.get('username') }}</p>
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon"><i class="fa-solid fa-trophy"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ total_quizzes_taken or 0 }}</div>
+      <div class="stat-label">Quizzes Taken</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i class="fa-solid fa-medal"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ "%.0f"|format(avg_score or 0) }}%</div>
+      <div class="stat-label">Average Score</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i class="fa-solid fa-certificate"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ certificates_earned or 0 }}</div>
+      <div class="stat-label">Certificates</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i class="fa-solid fa-clock"></i></div>
+    <div class="stat-info">
+      <div class="stat-value">{{ recent_activity or 'Today' }}</div>
+      <div class="stat-label">Last Active</div>
+    </div>
+  </div>
+</div>
+
+<div class="dashboard-section">
+  <div class="section-header">
+    <h3><i class="fa-solid fa-key"></i> Join a Quiz</h3>
+  </div>
+  <div class="join-quiz-card">
+    <form method="post" action="{{ url_for('enter_quiz') }}">
+      <div class="join-form">
+        <input name="code" placeholder="Enter 6-character quiz code" required maxlength="6" style="text-transform:uppercase;">
+        <button type="submit" class="btn-primary"><i class="fa-solid fa-play"></i> Start Quiz</button>
+      </div>
+    </form>
+    <p class="join-hint">Ask your lecturer for the quiz code</p>
+  </div>
+</div>
+
+<div class="dashboard-section">
+  <div class="section-header">
+    <h3><i class="fa-solid fa-history"></i> Recent Results</h3>
+    <a href="{{ url_for('my_results') }}" class="btn-text">View All <i class="fa-solid fa-arrow-right"></i></a>
+  </div>
+  {% if recent_results %}
+  <div class="recent-results">
+    {% for r in recent_results[:5] %}
+    <div class="result-item">
+      <div class="result-info">
+        <div class="result-title">{{ r.title }}</div>
+        <div class="result-meta">Code: {{ r.code }} • {{ r.taken_at }}</div>
+      </div>
+      <div class="result-score {% if (r.score*1.0/r.total)*100 >= 60 %}pass{% else %}fail{% endif %}">
+        <span class="score-value">{{ r.score }}/{{ r.total }}</span>
+        <span class="score-percent">{{ "%.0f"|format((r.score*1.0/r.total)*100) }}%</span>
+      </div>
+      <a href="{{ url_for('result', code=r.code) }}" class="btn-action btn-sm">View</a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i class="fa-solid fa-trophy"></i>
+    <h4>No results yet</h4>
+    <p>Take your first quiz to see results here</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

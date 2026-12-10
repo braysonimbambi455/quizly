@@ -1,0 +1,53 @@
+{% extends "base.html" %}{% block content %}
+<div class="results-header">
+  <h2>My Quiz History</h2>
+  <a href="{{ url_for('dashboard') }}" class="btn-back"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+</div>
+
+{% if rows %}
+<div class="table-container">
+  <table class="results-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>CAT Title</th>
+        <th>Quiz Code</th>
+        <th>Marks Obtained</th>
+        <th>Total Marks</th>
+        <th>Percentage</th>
+        <th>Date Taken</th>
+        <th>Certificate</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{{ r.title }}</td>
+        <td><code>{{ r.code }}</code></td>
+        <td class="score-cell">{{ r.score }}</td>
+        <td>{{ r.total }}</td>
+        <td class="percentage-cell">{{ "%.1f"|format((r.score*1.0/r.total)*100) }}%</td>
+        <td>{{ r.taken_at }}</td>
+        <td>
+          <div class="cert-actions-cell">
+            <a href="{{ url_for('certificate_preview', code=r.code) }}" class="btn-preview" title="View Certificate">
+              <i class="fa-solid fa-eye"></i> Preview
+            </a>
+            <a href="{{ url_for('certificate_pdf', code=r.code) }}" class="btn-cert" title="Download Certificate">
+              <i class="fa-solid fa-download"></i> PDF
+            </a>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card empty-state">
+  <i class="fa-solid fa-chart-line"></i>
+  <p>No quizzes taken yet.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}{% block content %}
+
+<section class="hero">
+  <h1>Quizly</h1>
+  <p class="hero-tagline">
+    Create quizzes in seconds, share a 6-character code, and watch your students learn.
+  </p>
+  <div class="hero-actions">
+    <a href="{{ url_for('signup') }}" class="btn-primary">
+      <i class="fa-solid fa-user-plus"></i> Get Started — it's free
+    </a>
+    <a href="{{ url_for('login') }}" class="btn-text">
+      I already have an account <i class="fa-solid fa-arrow-right"></i>
+    </a>
+  </div>
+</section>
+
+<section class="feature-grid">
+  <div class="feature-card">
+    <div class="feature-icon"><i class="fa-solid fa-chalkboard-user"></i></div>
+    <h3>For lecturers</h3>
+    <p>Build a quiz, set a time limit, and share the code with your class. Results and a class leaderboard appear instantly.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+    <h3>For students</h3>
+    <p>Enter the code your lecturer gave you, answer the questions, and get an instant score with a downloadable certificate.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon"><i class="fa-solid fa-certificate"></i></div>
+    <h3>Certificates</h3>
+    <p>Every completed quiz earns a personalised PDF certificate with your grade, quiz title, and completion date.</p>
+  </div>
+</section>
+
+<section class="how-it-works">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li>
+      <span class="step-number">1</span>
+      <div>
+        <strong>Sign up</strong>
+        <p>Pick "Lecturer" or "Student" when you create your account.</p>
+      </div>
+    </li>
+    <li>
+      <span class="step-number">2</span>
+      <div>
+        <strong>Create or join a quiz</strong>
+        <p>Lecturers build quizzes; students enter a 6-character code.</p>
+      </div>
+    </li>
+    <li>
+      <span class="step-number">3</span>
+      <div>
+        <strong>Get results</strong>
+        <p>See your score instantly and download your certificate.</p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<section class="cta-band">
+  <h2>Ready to quiz?</h2>
+  <p>It takes less than a minute to create an account.</p>
+  <a href="{{ url_for('signup') }}" class="btn-primary">
+    <i class="fa-solid fa-rocket"></i> Create my free account
+  </a>
+</section>
+
+<style>
+  .hero{text-align:center;padding:32px 16px 40px;}
+  .hero h1{font-size:48px;margin:0 0 12px;color:#064e3b;letter-spacing:-1px;}
+  .hero-tagline{font-size:18px;color:#555;max-width:560px;margin:0 auto 28px;line-height:1.5;}
+  .hero-actions{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap;}
+  .hero-actions .btn-text{font-size:15px;}
+
+  .feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin:24px 0 40px;}
+  .feature-card{background:#fafafa;border:1px solid #e8e8ee;border-radius:14px;padding:24px;transition:all .2s;}
+  .feature-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,0.08);}
+  .feature-icon{width:48px;height:48px;background:linear-gradient(135deg,#0d9488,#14b8a6);border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;margin-bottom:14px;}
+  .feature-card h3{margin:0 0 8px;color:#064e3b;font-size:18px;}
+  .feature-card p{margin:0;color:#555;font-size:14px;line-height:1.5;}
+
+  .how-it-works{margin:24px 0 40px;}
+  .how-it-works h2{text-align:center;color:#064e3b;margin-bottom:24px;}
+  .steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;}
+  .steps li{display:flex;gap:14px;background:#fff;border:1px solid #e8e8ee;border-radius:12px;padding:20px;}
+  .step-number{flex-shrink:0;width:36px;height:36px;border-radius:50%;background:#0d9488;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;}
+  .steps strong{display:block;color:#064e3b;margin-bottom:4px;}
+  .steps p{margin:0;color:#666;font-size:14px;}
+
+  .cta-band{text-align:center;background:linear-gradient(135deg,#0d9488,#064e3b);color:#fff;padding:40px 24px;border-radius:16px;margin-top:16px;}
+  .cta-band h2{margin:0 0 8px;color:#fff;}
+  .cta-band p{margin:0 0 20px;opacity:0.9;}
+  .cta-band .btn-primary{background:#fff;color:#064e3b;}
+  .cta-band .btn-primary:hover{background:#f0fdf4;color:#064e3b;}
+</style>
+
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% block content %}
+<div class="cert-preview-container">
+  <div class="cert-preview-header">
+    <h2>Certificate Preview</h2>
+    <span class="quiz-code">Code: {{ quiz.code }}</span>
+  </div>
+
+  <div class="certificate-card">
+    <!-- Top accent bar -->
+    <div class="cert-top-bar"></div>
+    
+    <div class="cert-content">
+      <div class="cert-title">Certificate of Achievement</div>
+      
+      <!-- Custom Badge Image -->
+      <div class="golden-badge">
+        <img src="{{ url_for('static', filename='badge.jpg') }}" alt="Achievement Badge" class="badge-img">
+        <div class="badge-grade">GRADE: {{ grade }}</div>
+        <div class="badge-percent">{{ "%.0f"|format(percentage) }}%</div>
+      </div>
+      
+      <div class="cert-congrats">Congratulations!</div>
+      <div class="cert-name">{{ username }}</div>
+      <div class="cert-score">You scored <strong>{{ result.score }}/{{ result.total }}</strong> ({{ "%.0f"|format(percentage) }}%)</div>
+      <div class="cert-in">in</div>
+      <div class="cert-quiz">{{ quiz.title }}</div>
+      
+      <div class="cert-footer">
+        <span>Completed: {{ result.taken_at }}</span>
+        <span>Quiz Code: {{ quiz.code }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="preview-actions">
+    <a href="{{ url_for('certificate_pdf', code=quiz.code) }}" class="btn-download-preview">
+      <i class="fa-solid fa-download"></i> Download PDF
+    </a>
+    <a href="{{ url_for('my_results') }}" class="btn-back-preview">
+      <i class="fa-solid fa-arrow-left"></i> Back to Results
+    </a>
+  </div>
+</div>
+{% endblock %}

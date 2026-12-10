@@ -1,0 +1,112 @@
+{% extends "base.html" %}{% block content %}
+<div class="result-container">
+  <div class="result-header">
+    <h2>{{ quiz.title }}</h2>
+    <span class="quiz-code">Code: {{ code }}</span>
+  </div>
+
+  <div class="score-display">
+    <div class="score-circle">
+      <svg viewBox="0 0 120 120">
+        <circle class="bg" cx="60" cy="60" r="54"></circle>
+        <circle class="progress" cx="60" cy="60" r="54" 
+                stroke-dasharray="{{ circumference }}" 
+                stroke-dashoffset="{{ circumference - (result.score * 1.0 / result.total) * circumference }}"></circle>
+      </svg>
+      <div class="score-text">
+        <span class="score-value">{{ result.score }} / {{ result.total }}</span>
+        <span class="score-percent">{{ "%.0f"|format((result.score*1.0/result.total)*100) }}%</span>
+      </div>
+    </div>
+    <div class="score-message">
+      {% set pct = (result.score*1.0/result.total)*100 %}
+      {% if pct == 100 %}
+        <div class="message perfect"><i class="fa-solid fa-trophy"></i> Perfect Score! 🎉</div>
+      {% elif pct >= 80 %}
+        <div class="message excellent"><i class="fa-solid fa-medal"></i> Excellent Work!</div>
+      {% elif pct >= 60 %}
+        <div class="message good"><i class="fa-solid fa-thumbs-up"></i> Good Job!</div>
+      {% elif pct >= 40 %}
+        <div class="message fair"><i class="fa-solid fa-seedling"></i> Keep Practicing!</div>
+      {% else %}
+        <div class="message needs-work"><i class="fa-solid fa-book"></i> Review & Retry</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="result-details">
+    <div class="detail-card">
+      <div class="detail-icon"><i class="fa-solid fa-user"></i></div>
+      <div class="detail-info">
+        <span class="detail-label">Student</span>
+        <span class="detail-value">{{ username }}</span>
+      </div>
+    </div>
+    <div class="detail-card">
+      <div class="detail-icon"><i class="fa-solid fa-calendar"></i></div>
+      <div class="detail-info">
+        <span class="detail-label">Completed</span>
+        <span class="detail-value">{{ result.taken_at }}</span>
+      </div>
+    </div>
+    <div class="detail-card">
+      <div class="detail-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+      <div class="detail-info">
+        <span class="detail-label">Quiz</span>
+        <span class="detail-value">{{ quiz.title }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="certificate-section">
+    <h3><i class="fa-solid fa-certificate"></i> Certificate of Achievement</h3>
+    <div class="certificate-preview">
+      <div class="cert-header">
+        <i class="fa-solid fa-award"></i>
+        <h4>Certificate of Achievement</h4>
+      </div>
+      <p class="cert-text">This certifies that</p>
+      <h2 class="cert-name">{{ username }}</h2>
+      <p class="cert-text">has successfully completed</p>
+      <h3 class="cert-quiz">{{ quiz.title }}</h3>
+      <p class="cert-text">with a score of <strong>{{ result.score }}/{{ result.total }} ({{ "%.0f"|format((result.score*1.0/result.total)*100) }}%)</strong></p>
+      <div class="cert-footer">
+        <span>Date: {{ result.taken_at }}</span>
+        <span>Code: {{ code }}</span>
+      </div>
+    </div>
+  <div class="cert-actions">
+    <button onclick="window.print()" class="btn-print"><i class="fa-solid fa-print"></i> Print</button>
+    <a href="{{ url_for('certificate_pdf', code=code) }}"><button class="btn-download"><i class="fa-solid fa-download"></i> Download PDF</button></a>
+  </div>
+  </div>
+
+  {% if questions %}
+  <div class="review-section">
+    <h3><i class="fa-solid fa-clipboard-check"></i> Question Review</h3>
+    {% for q in questions %}
+    <div class="review-card {% if q.is_correct == 1 %}correct{% else %}incorrect{% endif %}">
+      <div class="review-question">
+        <strong>Q{{ loop.index }}:</strong> {{ q.question }}
+      </div>
+      <div class="review-options">
+        {% set opts = q.options.split('|') %}
+        {% for opt in opts %}
+        <div class="review-option {% if opt == q.answer %}correct-answer{% endif %} {% if opt == q.chosen_answer and q.chosen_answer != q.answer %}chosen-wrong{% endif %} {% if opt == q.chosen_answer and q.chosen_answer == q.answer %}chosen-correct{% endif %}">
+          {{ opt }}
+          {% if opt == q.answer %}<i class="fa-solid fa-check text-success"></i>{% endif %}
+          {% if opt == q.chosen_answer and q.chosen_answer != q.answer %}<i class="fa-solid fa-xmark text-danger"></i>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% if q.chosen_answer is none %}
+      <div class="review-option no-answer"><i class="fa-solid fa-circle-question"></i> No answer submitted</div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <a href="{{ url_for('dashboard') }}" class="btn-back"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+</div>
+{% endblock %}

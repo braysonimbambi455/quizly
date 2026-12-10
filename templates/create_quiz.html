@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% block content %}
+<h2>Create Quiz</h2>
+<form method="post" id="f">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input name="title" placeholder="Quiz title" required>
+<div class="form-row">
+  <label>Time Limit (minutes, 0 = no limit)</label>
+  <input name="time_limit" type="number" min="0" max="300" value="0" placeholder="0">
+</div>
+<div id="qs"></div>
+<button type="button" onclick="addQ()">Add Question</button>
+<button type="submit">Save Quiz</button>
+</form>
+<script>
+let i=0;
+function addQ(){
+  const d=document.createElement('div'); d.className='card';
+  d.innerHTML=`<p>Question ${i+1}</p><input name="q${i}" placeholder="Question" required>
+  <input name="q${i}_o0" placeholder="Option 1" required>
+  <input name="q${i}_o1" placeholder="Option 2" required>
+  <input name="q${i}_o2" placeholder="Option 3" required>
+  <input name="q${i}_o3" placeholder="Option 4" required>
+  <select name="q${i}_ans" required><option value="">Correct answer</option>
+  <option value="">placeholder</option></select>`;
+  // fix select options via JS below
+  document.getElementById('qs').appendChild(d);
+  const sel=d.querySelector('select');
+  sel.innerHTML='<option value="">Correct answer</option>';
+  for(let j=0;j<4;j++){const o=document.createElement('option');o.value=d.querySelector(`input[name="q${i}_o${j}"]`).value||`opt${j}`;o.textContent=`Option ${j+1}`;sel.appendChild(o);}
+  // update option values on input
+  for(let j=0;j<4;j++){const inp=d.querySelector(`input[name="q${i}_o${j}"]`);inp.addEventListener('input',()=>{sel.options[j+1].value=inp.value;sel.options[j+1].textContent=inp.value||`Option ${j+1}`;});}
+  i++;
+}
+addQ();
+</script>
+{% endblock %}
