@@ -294,9 +294,9 @@ a{color:#0d9488;text-decoration:none;}a:hover{text-decoration:underline;}
       <a href="{{ url_for('contact') }}"><i class="fa-solid fa-envelope"></i> Contact</a>
       <a href="{{ url_for('logout') }}"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
     {% else %}
-      <a href="{{ url_for('index') }}"><i class="fa-solid fa-home"></i> Home</a>
-      <a href="{{ url_for('about') }}"><i class="fa-solid fa-circle-info"></i> About</a>
-      <a href="{{ url_for('contact') }}"><i class="fa-solid fa-envelope"></i> Contact</a>
+      <a href="{{ url_for('index') }}">Home</a>
+      <a href="{{ url_for('about') }}">About</a>
+      <a href="{{ url_for('contact') }}">Contact</a>
       <a href="{{ url_for('login') }}">Login</a>
       <a href="{{ url_for('signup') }}">Sign Up</a>
     {% endif %}
