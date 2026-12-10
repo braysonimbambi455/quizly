@@ -396,6 +396,41 @@ def create_quiz():
         return redirect(url_for("dashboard"))
     return render_template("create_quiz.html")
 
+@app.route("/quiz/<int:qid>/edit", methods=["GET", "POST"])
+def edit_quiz(qid):
+    if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE id=%s AND lecturer_id=%s",
+                    (qid, session["user_id"]))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+
+        if request.method == "POST":
+            title = sanitize_input(request.form.get("title", ""))
+            if not validate_quiz_title(title):
+                flash("Quiz title must be 3-100 characters", "error")
+                return redirect(url_for("edit_quiz", qid=qid))
+
+            time_limit = request.form.get("time_limit", "0")
+            try:
+                time_limit = int(time_limit)
+                if time_limit < 0 or time_limit > 300:
+                    time_limit = 0
+            except ValueError:
+                time_limit = 0
+
+            cur.execute("UPDATE quizzes SET title=%s, time_limit=%s WHERE id=%s",
+                        (title, time_limit, qid))
+            c.commit()
+            flash("Quiz updated", "success")
+            return redirect(url_for("dashboard"))
+
+    return render_template("edit_quiz.html", quiz=quiz)
+
 @app.route("/quiz/enter", methods=["POST"])
 def enter_quiz():
     if "user_id" not in session or session["role"] != "student":

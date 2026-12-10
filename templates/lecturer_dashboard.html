@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block content %}
 <div class="dashboard-header">
   <div>
-    <h2>Lecturer Dashboard</h2>
+    <h2>{{ (role or 'Lecturer')|capitalize }} Dashboard</h2>
     <p class="dashboard-subtitle">Welcome back, {{ session.get('full_name') or session.get('username') }}</p>
   </div>
   <a href="{{ url_for('create_quiz') }}" class="btn-primary"><i class="fa-solid fa-plus"></i> Create New Quiz</a>
@@ -64,6 +64,7 @@
       <div class="quiz-card-actions">
         <a href="{{ url_for('quiz_results', qid=q.id) }}" class="btn-action"><i class="fa-solid fa-chart-bar"></i> Results</a>
         <a href="{{ url_for('view_questions', qid=q.id) }}" class="btn-action"><i class="fa-solid fa-list"></i> Questions</a>
+        <a href="{{ url_for('edit_quiz', qid=q.id) }}" class="btn-action"><i class="fa-solid fa-pen"></i> Edit</a>
         <form method="post" action="{{ url_for('delete_quiz', qid=q.id) }}" style="display:inline;" onsubmit="return confirm('Delete this quiz and all its results?')">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="btn-action btn-danger"><i class="fa-solid fa-trash"></i> Delete</button>

@@ -1,0 +1,53 @@
+{% extends "base.html" %}{% block content %}
+<div class="dashboard-header">
+  <div>
+    <h2>Edit Quiz</h2>
+    <p class="dashboard-subtitle">Code: {{ quiz.code }} — students keep their existing attempts</p>
+  </div>
+  <a href="{{ url_for('dashboard') }}" class="btn-text">
+    <i class="fa-solid fa-arrow-left"></i> Back to dashboard
+  </a>
+</div>
+
+<div class="edit-quiz-card">
+  <form method="post" action="{{ url_for('edit_quiz', qid=quiz.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <label for="title">Quiz title</label>
+    <input id="title" name="title" value="{{ quiz.title }}" required>
+    <p class="field-hint">Between 3 and 100 characters.</p>
+
+    <label for="time_limit">Time limit (minutes, 0 for no limit)</label>
+    <input id="time_limit" name="time_limit" type="number" min="0" max="300"
+           value="{{ quiz.time_limit or 0 }}">
+    <p class="field-hint">0 means students have unlimited time. Maximum 300 minutes.</p>
+
+    <div class="edit-quiz-actions">
+      <button type="submit" class="btn-primary">
+        <i class="fa-solid fa-check"></i> Save changes
+      </button>
+      <a href="{{ url_for('dashboard') }}" class="btn-action">Cancel</a>
+    </div>
+  </form>
+
+  <div class="edit-quiz-warning">
+    <i class="fa-solid fa-circle-info"></i>
+    <p>
+      Questions cannot be edited here. To change question text or answers,
+      delete this quiz and create a new one — but note that deleting the quiz
+      also deletes every student attempt.
+    </p>
+  </div>
+</div>
+
+<style>
+  .edit-quiz-card{max-width:560px;background:#fff;border:1px solid #e8e8ee;border-radius:14px;padding:28px;}
+  .edit-quiz-card label{font-weight:600;color:#064e3b;display:block;margin-top:16px;font-size:14px;}
+  .edit-quiz-card input{width:100%;padding:12px;margin-top:6px;border:1px solid #ddd;border-radius:8px;font-size:15px;}
+  .field-hint{color:#888;font-size:12px;margin:4px 0 0;}
+  .edit-quiz-actions{display:flex;gap:12px;margin-top:24px;align-items:center;}
+  .edit-quiz-warning{margin-top:24px;padding:16px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;display:flex;gap:12px;align-items:flex-start;}
+  .edit-quiz-warning i{color:#b86b00;margin-top:3px;}
+  .edit-quiz-warning p{margin:0;color:#664d03;font-size:13px;line-height:1.5;}
+</style>
+{% endblock %}
