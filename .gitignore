@@ -2,6 +2,6 @@ __pycache__/
 *.pyc
 quiz.db
 quiz_results.txt
-.env
 .vercel
+.env
 .env*
