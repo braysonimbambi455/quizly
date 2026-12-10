@@ -66,6 +66,38 @@ def sanitize_input(text, max_len=1000):
     return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace('"', "&quot;").replace("'", "&#x27;"))
 
+def parse_questions_from_form(form):
+    """Parse q0..qN_ans from a form. Returns (questions, errors)."""
+    questions = []
+    errors = []
+    i = 0
+    while True:
+        qtext = form.get(f"q{i}")
+        if qtext is None:
+            break
+        qtext = sanitize_input(qtext)
+        opts = [sanitize_input(form.get(f"q{i}_o{j}", "")) for j in range(4)]
+        ans = sanitize_input(form.get(f"q{i}_ans", ""))
+        if qtext.strip():
+            if not validate_question(qtext):
+                errors.append(f"Question {i+1}: must be 5-500 characters")
+            elif not all(validate_option(o) for o in opts):
+                errors.append(f"Question {i+1}: each option must be 1-200 characters")
+            elif ans not in opts:
+                errors.append(f"Question {i+1}: answer must match one of the options")
+            else:
+                questions.append({
+                    "index": i,
+                    "qtext": qtext,
+                    "options": "|".join(opts),
+                    "answer": ans,
+                    "question_id": form.get(f"q{i}_id") or None,
+                })
+        i += 1
+    if not questions:
+        errors.append("At least one question required")
+    return questions, errors
+
 def db():
     return psycopg2.connect(DATABASE_URL, cursor_factory=RealDictCursor)
 
@@ -354,30 +386,10 @@ def create_quiz():
         except ValueError:
             time_limit = 0
 
-        questions = []
-        i = 0
-        while True:
-            qtext = request.form.get(f"q{i}")
-            if qtext is None:
-                break
-            qtext = sanitize_input(qtext)
-            opts = [sanitize_input(request.form.get(f"q{i}_o{j}", "")) for j in range(4)]
-            ans = sanitize_input(request.form.get(f"q{i}_ans", ""))
-            if qtext.strip():
-                if not validate_question(qtext):
-                    flash(f"Question {i+1}: must be 5-500 characters", "error")
-                    return redirect(url_for("create_quiz"))
-                if not all(validate_option(o) for o in opts):
-                    flash(f"Question {i+1}: each option must be 1-200 characters", "error")
-                    return redirect(url_for("create_quiz"))
-                if ans not in opts:
-                    flash(f"Question {i+1}: answer must match one of the options", "error")
-                    return redirect(url_for("create_quiz"))
-                questions.append((qtext, "|".join(opts), ans))
-            i += 1
-
-        if not questions:
-            flash("At least one question required", "error")
+        questions, errors = parse_questions_from_form(request.form)
+        if errors:
+            for e in errors:
+                flash(e, "error")
             return redirect(url_for("create_quiz"))
 
         code = gen_code()
@@ -387,10 +399,10 @@ def create_quiz():
                 "INSERT INTO quizzes(code,title,lecturer_id,time_limit) VALUES (%s,%s,%s,%s) RETURNING id",
                 (code, title, session["user_id"], time_limit))
             qid = cur.fetchone()["id"]
-            for (qt, o, a) in questions:
+            for q in questions:
                 cur.execute(
                     "INSERT INTO questions(quiz_id,question,options,answer) VALUES (%s,%s,%s,%s)",
-                    (qid, qt, o, a))
+                    (qid, q["qtext"], q["options"], q["answer"]))
             c.commit()
         flash(f"Quiz created. Share code: {code}", "success")
         return redirect(url_for("dashboard"))
@@ -407,6 +419,13 @@ def edit_quiz(qid):
         quiz = cur.fetchone()
         if not quiz:
             flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+
+        cur.execute("SELECT COUNT(*) AS cnt FROM results WHERE quiz_id=%s", (qid,))
+        attempt_count = cur.fetchone()["cnt"]
+        if attempt_count > 0:
+            flash("Cannot edit this quiz after students have taken it. "
+                  "Delete the quiz and create a new one instead.", "error")
             return redirect(url_for("dashboard"))
 
         if request.method == "POST":
@@ -430,6 +449,74 @@ def edit_quiz(qid):
             return redirect(url_for("dashboard"))
 
     return render_template("edit_quiz.html", quiz=quiz)
+
+@app.route("/quiz/<int:qid>/questions/edit")
+def edit_questions(qid):
+    if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE id=%s AND lecturer_id=%s",
+                    (qid, session["user_id"]))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("SELECT * FROM questions WHERE quiz_id=%s ORDER BY id", (qid,))
+        questions = cur.fetchall()
+        cur.execute("SELECT COUNT(*) AS cnt FROM results WHERE quiz_id=%s", (qid,))
+        attempt_count = cur.fetchone()["cnt"]
+    return render_template("edit_questions.html", quiz=quiz,
+                           questions=questions, attempt_count=attempt_count)
+
+@app.route("/quiz/<int:qid>/questions/edit", methods=["POST"])
+def edit_questions_post(qid):
+    if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE id=%s AND lecturer_id=%s",
+                    (qid, session["user_id"]))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+
+        cur.execute("SELECT COUNT(*) AS cnt FROM results WHERE quiz_id=%s", (qid,))
+        if cur.fetchone()["cnt"] > 0:
+            flash("Cannot edit questions after students have taken this quiz. "
+                  "Delete the quiz and create a new one instead.", "error")
+            return redirect(url_for("edit_questions", qid=qid))
+
+        questions, errors = parse_questions_from_form(request.form)
+        if errors:
+            for e in errors:
+                flash(e, "error")
+            return redirect(url_for("edit_questions", qid=qid))
+
+        cur.execute("SELECT id FROM questions WHERE quiz_id=%s", (qid,))
+        existing_ids = {r["id"] for r in cur.fetchall()}
+        submitted_ids = {int(q["question_id"]) for q in questions if q["question_id"]}
+
+        removed = existing_ids - submitted_ids
+        if removed:
+            cur.execute("DELETE FROM questions WHERE id = ANY(%s)", (list(removed),))
+
+        for q in questions:
+            if q["question_id"]:
+                cur.execute(
+                    "UPDATE questions SET question=%s, options=%s, answer=%s "
+                    "WHERE id=%s AND quiz_id=%s",
+                    (q["qtext"], q["options"], q["answer"], int(q["question_id"]), qid))
+            else:
+                cur.execute(
+                    "INSERT INTO questions(quiz_id,question,options,answer) "
+                    "VALUES (%s,%s,%s,%s)",
+                    (qid, q["qtext"], q["options"], q["answer"]))
+
+        c.commit()
+    flash("Questions updated", "success")
+    return redirect(url_for("edit_questions", qid=qid))
 
 @app.route("/quiz/enter", methods=["POST"])
 def enter_quiz():
@@ -818,4 +905,3 @@ def profile():
 
 if __name__ == "__main__":
     app.run(debug=True)
-    application = app
