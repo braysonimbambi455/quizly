@@ -1,11 +1,18 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>Quizly</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon-32.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+<meta name="theme-color" content="#0d9488">
 <style>
 *{box-sizing:border-box;}
 body{font-family:'Segoe UI',Arial,sans-serif;background:linear-gradient(135deg,#0d9488,#064e3b);min-height:100vh;margin:0;padding:0;color:#333;}
 .navbar{background:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.1);}
 .navbar .logo{font-size:20px;font-weight:700;color:#064e3b;}
+.navbar .logo-link{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:inherit;}
+.navbar .logo-link:hover{text-decoration:none;}
+.navbar .logo-img{width:48px;height:48px;object-fit:contain;display:block;}
 .navbar a{margin-left:16px;color:#064e3b;}
 .navbar-user{font-weight:600;color:#064e3b;margin-right:16px;white-space:nowrap;}
 .container{max-width:1100px;margin:30px auto;background:#fff;border-radius:16px;padding:32px;box-shadow:0 10px 40px rgba(0,0,0,.2);}
@@ -221,6 +228,8 @@ a{color:#0d9488;text-decoration:none;}a:hover{text-decoration:underline;}
 .btn-action.btn-danger{background:#fef2f2;color:#dc2626;}
 .btn-action.btn-danger:hover{background:#fee2e2;color:#b91c1c;}
 .btn-action.btn-sm{padding:6px 10px;font-size:11px;}
+.btn-action.btn-disabled{opacity:0.5;cursor:not-allowed;background:#f5f5f5;color:#888;}
+.btn-action.btn-disabled:hover{background:#f5f5f5;color:#888;}
 
 .join-quiz-card{background:#fff;border:1px solid #e8e8ee;border-radius:14px;padding:24px;}
 .join-form{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
@@ -281,7 +290,12 @@ a{color:#0d9488;text-decoration:none;}a:hover{text-decoration:underline;}
 </style>
 </head><body>
 <div class="navbar">
-  <div class="logo"><i class="fa-solid fa-graduation-cap"></i> Quizly</div>
+  <div class="logo">
+    <a href="{{ url_for('index') }}" class="logo-link">
+      <img src="{{ url_for('static', filename='logo.jpg') }}" alt="Quizly" class="logo-img">
+      <span>Quizly</span>
+    </a>
+  </div>
   <div>
     {% if session.get('user_id') %}
       <span class="navbar-user">{{ session.get('full_name') or session.get('username') }}</span>
