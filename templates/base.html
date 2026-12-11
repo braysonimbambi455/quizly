@@ -285,14 +285,14 @@ a{color:#0d9488;text-decoration:none;}a:hover{text-decoration:underline;}
   <div>
     {% if session.get('user_id') %}
       <span class="navbar-user">{{ session.get('full_name') or session.get('username') }}</span>
-      <a href="{{ url_for('index') }}"><i class="fa-solid fa-home"></i> Home</a>
-      <a href="{{ url_for('dashboard') }}"><i class="fa-solid fa-house"></i> Dashboard</a>
-      {% if session.get('role')=='student' %}<a href="{{ url_for('my_results') }}"><i class="fa-solid fa-list"></i> My Results</a>{% endif %}
-      {% if session.get('role')!='student' %}<a href="{{ url_for('create_quiz') }}"><i class="fa-solid fa-plus"></i> Create Quiz</a>{% endif %}
-      <a href="{{ url_for('profile') }}"><i class="fa-solid fa-user"></i> Profile</a>
-      <a href="{{ url_for('about') }}"><i class="fa-solid fa-circle-info"></i> About</a>
-      <a href="{{ url_for('contact') }}"><i class="fa-solid fa-envelope"></i> Contact</a>
-      <a href="{{ url_for('logout') }}"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+      <a href="{{ url_for('index') }}">Home</a>
+      <a href="{{ url_for('dashboard') }}">Dashboard</a>
+      {% if session.get('role')=='student' %}<a href="{{ url_for('my_results') }}">My Results</a>{% endif %}
+      {% if session.get('role')!='student' %}<a href="{{ url_for('create_quiz') }}">Create Quiz</a>{% endif %}
+      <a href="{{ url_for('profile') }}">Profile</a>
+      <a href="{{ url_for('about') }}">About</a>
+      <a href="{{ url_for('contact') }}">Contact</a>
+      <a href="{{ url_for('logout') }}">Logout</a>
     {% else %}
       <a href="{{ url_for('index') }}">Home</a>
       <a href="{{ url_for('about') }}">About</a>
