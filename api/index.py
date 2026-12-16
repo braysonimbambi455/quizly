@@ -554,6 +554,12 @@ def take_quiz(code):
         if not quiz:
             flash("Quiz not found", "error")
             return redirect(url_for("dashboard"))
+        # Guard: a result already exists → send them straight to it
+        cur.execute("SELECT id FROM results WHERE quiz_id=%s AND student_id=%s",
+                    (quiz["id"], session["user_id"]))
+        if cur.fetchone():
+            session.pop(f"quiz_start_{quiz['id']}", None)
+            return redirect(url_for("result", code=code))
         cur.execute("SELECT * FROM questions WHERE quiz_id=%s", (quiz["id"],))
         qs = cur.fetchall()
 
@@ -561,7 +567,13 @@ def take_quiz(code):
     start_time_str = session.get(f"quiz_start_{quiz['id']}")
     time_remaining = time_limit * 60 if time_limit > 0 else None
 
-    if start_time_str and time_limit > 0:
+    # Start the timer on the first GET if it wasn't started (e.g. direct navigation)
+    if request.method == "GET" and time_limit > 0 and not start_time_str:
+        session[f"quiz_start_{quiz['id']}"] = datetime.datetime.now().isoformat()
+        start_time_str = session[f"quiz_start_{quiz['id']}"]
+
+    # GET-time expiry fallback: student never POSTed → auto-submit 0 score
+    if request.method == "GET" and start_time_str and time_limit > 0:
         start_time = datetime.datetime.fromisoformat(start_time_str)
         elapsed = (datetime.datetime.now() - start_time).total_seconds()
         time_remaining = max(0, time_limit * 60 - int(elapsed))
@@ -578,10 +590,20 @@ def take_quiz(code):
                         "VALUES (%s,%s,%s,%s)", (result_id, q["id"], None, 0))
                 c.commit()
             session.pop(f"quiz_start_{quiz['id']}", None)
-            flash("Time expired. Quiz auto-submitted.", "error")
+            flash("Time expired. Quiz auto-submitted with no answers.", "error")
             return redirect(url_for("result", code=code))
 
     if request.method == "POST":
+        # Grace period: accept auto-submits that arrive just past the deadline
+        GRACE_SECONDS = 30
+        if start_time_str and time_limit > 0:
+            start_time = datetime.datetime.fromisoformat(start_time_str)
+            elapsed = (datetime.datetime.now() - start_time).total_seconds()
+            if elapsed > time_limit * 60 + GRACE_SECONDS:
+                flash("Time expired. Your submission was not recorded.", "error")
+                return redirect(url_for("dashboard"))
+
+        # Score whatever was submitted; unanswered questions stay in total as wrong
         score = 0
         with db() as c:
             cur = c.cursor()
@@ -601,6 +623,7 @@ def take_quiz(code):
             c.commit()
         session.pop(f"quiz_start_{quiz['id']}", None)
         return redirect(url_for("result", code=code))
+
     return render_template("take_quiz.html", quiz=quiz, questions=qs,
                            time_limit=time_limit, time_remaining=time_remaining)
 
