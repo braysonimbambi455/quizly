@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% block content %}
 <div class="quiz-header-bar">
   <h2>{{ quiz.title }}</h2>
+  <span class="quiz-progress">Question {{ q_index + 1 }} of {{ total }}</span>
   {% if time_limit > 0 %}
   <div class="quiz-timer" id="quiz-timer" data-remaining="{{ time_remaining }}">
     <i class="fa-solid fa-clock"></i>
@@ -11,36 +12,55 @@
 
 <form method="post" id="quiz-form">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {% for q in questions %}
+  <input type="hidden" name="action" id="action-input" value="next">
+
   <div class="card question-card">
-    <p class="question-text"><b>Q{{ loop.index }}:</b> {{ q.question }}</p>
+    <p class="question-text"><b>Q{{ q_index + 1 }}:</b> {{ question.question }}</p>
     <div class="options-list">
-      {% for opt in q.options.split('|') %}
+      {% for opt in question.options.split('|') %}
       <label class="option-label">
-        <input type="radio" name="q{{ q.id }}" value="{{ opt }}" required>
+        <input type="radio" name="answer" value="{{ opt }}" {% if current_answer == opt %}checked{% endif %}>
         <span>{{ opt }}</span>
       </label>
       {% endfor %}
     </div>
   </div>
-  {% endfor %}
-  <button type="submit" class="btn-primary"><i class="fa-solid fa-paper-plane"></i> Submit Quiz</button>
+
+  <div class="quiz-nav">
+    {% if q_index > 0 %}
+    <button type="button" onclick="submitAction('prev')" class="btn-action">
+      <i class="fa-solid fa-arrow-left"></i> Previous
+    </button>
+    {% endif %}
+    {% if q_index + 1 < total %}
+    <button type="button" onclick="submitAction('next')" class="btn-primary">
+      <i class="fa-solid fa-arrow-right"></i> Next
+    </button>
+    {% else %}
+    <button type="button" onclick="submitAction('submit')" class="btn-primary">
+      <i class="fa-solid fa-paper-plane"></i> Submit Quiz
+    </button>
+    {% endif %}
+  </div>
 </form>
 
-{% if time_limit > 0 %}
 <script>
+  function submitAction(action) {
+    document.getElementById('action-input').value = action;
+    document.getElementById('quiz-form').submit();
+  }
+
+  {% if time_limit > 0 %}
   let timeRemaining = {{ time_remaining }};
   const timerEl = document.getElementById('timer-display');
   const timerBar = document.getElementById('quiz-timer');
-  const form = document.getElementById('quiz-form');
   const totalTime = {{ time_limit * 60 }};
 
   function updateTimer() {
     const mins = Math.floor(timeRemaining / 60);
     const secs = timeRemaining % 60;
     timerEl.textContent = `${mins.toString().padStart(2,'0')}:${secs.toString().padStart(2,'0')}`;
-    
-    // Change color as time runs out
+
     const pct = timeRemaining / totalTime;
     if (pct <= 0.1) {
       timerBar.style.background = '#fef2f2';
@@ -51,20 +71,23 @@
       timerBar.style.borderColor = '#f59e0b';
       timerEl.style.color = '#f59e0b';
     }
-    
+
     if (timeRemaining <= 0) {
       clearInterval(timerInterval);
-      // Auto-submit
-      form.submit();
+      submitAction('submit');
     }
     timeRemaining--;
   }
 
   const timerInterval = setInterval(updateTimer, 1000);
-  updateTimer(); // Initial call
-
-  // Cleanup on submit
-  form.addEventListener('submit', () => clearInterval(timerInterval));
+  updateTimer();
+  {% endif %}
 </script>
-{% endif %}
+
+<style>
+  .quiz-progress{font-weight:600;color:#0d9488;background:#f0fdf4;padding:6px 12px;border-radius:20px;font-size:14px;}
+  .quiz-nav{display:flex;gap:12px;justify-content:space-between;margin-top:24px;flex-wrap:wrap;}
+  .btn-action{padding:12px 20px;background:#f5f5f5;color:#064e3b;border:none;border-radius:8px;font-size:15px;cursor:pointer;transition:.2s;}
+  .btn-action:hover{background:#e8f5e9;color:#0d9488;}
+</style>
 {% endblock %}

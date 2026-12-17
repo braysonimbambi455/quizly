@@ -158,6 +158,30 @@ init_db()
 def gen_code():
     return ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(6))
 
+def finish_quiz(quiz, qs, answers, user_id):
+    score = 0
+    result_id = None
+    with db() as c:
+        cur = c.cursor()
+        cur.execute(
+            "INSERT INTO results(quiz_id,student_id,score,total) VALUES (%s,%s,%s,%s) RETURNING id",
+            (quiz["id"], user_id, 0, len(qs)))
+        result_id = cur.fetchone()["id"]
+        for q in qs:
+            chosen = answers.get(str(q["id"]))
+            is_correct = 1 if chosen == q["answer"] else 0
+            if is_correct:
+                score += 1
+            cur.execute(
+                "INSERT INTO student_answers(result_id,question_id,chosen_answer,is_correct) "
+                "VALUES (%s,%s,%s,%s)", (result_id, q["id"], chosen, is_correct))
+        cur.execute("UPDATE results SET score=%s WHERE id=%s", (score, result_id))
+        c.commit()
+    quiz_id = quiz["id"]
+    session.pop(f"quiz_start_{quiz_id}", None)
+    session.pop(f"quiz_answers_{quiz_id}", None)
+    return redirect(url_for("result", code=quiz["code"]))
+
 @app.route("/")
 def index():
     if "user_id" in session:
@@ -522,7 +546,7 @@ def edit_questions_post(qid):
 def enter_quiz():
     if "user_id" not in session or session["role"] != "student":
         return redirect(url_for("login"))
-    code = sanitize_input(request.form.get("code", "")).upper()
+    code = request.form.get("code", "").strip().upper()
     if not validate_quiz_code(code):
         flash("Invalid quiz code format (6 uppercase letters/numbers)", "error")
         return redirect(url_for("dashboard"))
@@ -559,73 +583,65 @@ def take_quiz(code):
                     (quiz["id"], session["user_id"]))
         if cur.fetchone():
             session.pop(f"quiz_start_{quiz['id']}", None)
+            session.pop(f"quiz_answers_{quiz['id']}", None)
             return redirect(url_for("result", code=code))
-        cur.execute("SELECT * FROM questions WHERE quiz_id=%s", (quiz["id"],))
+        cur.execute("SELECT * FROM questions WHERE quiz_id=%s ORDER BY id", (quiz["id"],))
         qs = cur.fetchall()
 
+    quiz_id = quiz["id"]
+    answers_key = f"quiz_answers_{quiz_id}"
+
+    if answers_key not in session:
+        session[answers_key] = {}
+
     time_limit = quiz["time_limit"] if quiz["time_limit"] else 0
-    start_time_str = session.get(f"quiz_start_{quiz['id']}")
+    start_time_str = session.get(f"quiz_start_{quiz_id}")
     time_remaining = time_limit * 60 if time_limit > 0 else None
 
-    # Start the timer on the first GET if it wasn't started (e.g. direct navigation)
     if request.method == "GET" and time_limit > 0 and not start_time_str:
-        session[f"quiz_start_{quiz['id']}"] = datetime.datetime.now().isoformat()
-        start_time_str = session[f"quiz_start_{quiz['id']}"]
+        session[f"quiz_start_{quiz_id}"] = datetime.datetime.now().isoformat()
+        start_time_str = session[f"quiz_start_{quiz_id}"]
 
-    # GET-time expiry fallback: student never POSTed → auto-submit 0 score
     if request.method == "GET" and start_time_str and time_limit > 0:
         start_time = datetime.datetime.fromisoformat(start_time_str)
         elapsed = (datetime.datetime.now() - start_time).total_seconds()
         time_remaining = max(0, time_limit * 60 - int(elapsed))
         if time_remaining <= 0:
-            with db() as c:
-                cur = c.cursor()
-                cur.execute(
-                    "INSERT INTO results(quiz_id,student_id,score,total) VALUES (%s,%s,%s,%s) RETURNING id",
-                    (quiz["id"], session["user_id"], 0, len(qs)))
-                result_id = cur.fetchone()["id"]
-                for q in qs:
-                    cur.execute(
-                        "INSERT INTO student_answers(result_id,question_id,chosen_answer,is_correct) "
-                        "VALUES (%s,%s,%s,%s)", (result_id, q["id"], None, 0))
-                c.commit()
-            session.pop(f"quiz_start_{quiz['id']}", None)
-            flash("Time expired. Quiz auto-submitted with no answers.", "error")
-            return redirect(url_for("result", code=code))
+            answers = session.get(answers_key, {})
+            return finish_quiz(quiz, qs, answers, session["user_id"])
+
+    if not qs:
+        flash("No questions in this quiz", "error")
+        return redirect(url_for("dashboard"))
+
+    q_index = request.args.get("q", type=int, default=0)
+    if q_index < 0:
+        q_index = 0
+    if q_index >= len(qs):
+        q_index = len(qs) - 1
+
+    current_q = qs[q_index]
+    current_answer = session.get(answers_key, {}).get(str(current_q["id"]))
 
     if request.method == "POST":
-        # Grace period: accept auto-submits that arrive just past the deadline
-        GRACE_SECONDS = 30
-        if start_time_str and time_limit > 0:
-            start_time = datetime.datetime.fromisoformat(start_time_str)
-            elapsed = (datetime.datetime.now() - start_time).total_seconds()
-            if elapsed > time_limit * 60 + GRACE_SECONDS:
-                flash("Time expired. Your submission was not recorded.", "error")
-                return redirect(url_for("dashboard"))
+        action = request.form.get("action", "next")
+        chosen = request.form.get("answer")
 
-        # Score whatever was submitted; unanswered questions stay in total as wrong
-        score = 0
-        with db() as c:
-            cur = c.cursor()
-            cur.execute(
-                "INSERT INTO results(quiz_id,student_id,score,total) VALUES (%s,%s,%s,%s) RETURNING id",
-                (quiz["id"], session["user_id"], 0, len(qs)))
-            result_id = cur.fetchone()["id"]
-            for q in qs:
-                chosen = request.form.get(f"q{q['id']}")
-                is_correct = 1 if chosen == q["answer"] else 0
-                if is_correct:
-                    score += 1
-                cur.execute(
-                    "INSERT INTO student_answers(result_id,question_id,chosen_answer,is_correct) "
-                    "VALUES (%s,%s,%s,%s)", (result_id, q["id"], chosen, is_correct))
-            cur.execute("UPDATE results SET score=%s WHERE id=%s", (score, result_id))
-            c.commit()
-        session.pop(f"quiz_start_{quiz['id']}", None)
-        return redirect(url_for("result", code=code))
+        if chosen:
+            session[answers_key][str(current_q["id"])] = chosen
+            session.modified = True
 
-    return render_template("take_quiz.html", quiz=quiz, questions=qs,
-                           time_limit=time_limit, time_remaining=time_remaining)
+        if action == "prev" and q_index > 0:
+            return redirect(url_for("take_quiz", code=code) + f"?q={q_index - 1}")
+        elif action == "next" and q_index + 1 < len(qs):
+            return redirect(url_for("take_quiz", code=code) + f"?q={q_index + 1}")
+        else:
+            answers = session.get(answers_key, {})
+            return finish_quiz(quiz, qs, answers, session["user_id"])
+
+    return render_template("take_quiz.html", quiz=quiz, question=current_q,
+                           q_index=q_index, total=len(qs), time_limit=time_limit,
+                           time_remaining=time_remaining, current_answer=current_answer)
 
 @app.route("/result/<code>")
 def result(code):
