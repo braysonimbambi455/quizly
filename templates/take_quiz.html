@@ -1,14 +1,17 @@
 {% extends "base.html" %}{% block content %}
 
 <div class="card" style="max-width: 720px; margin: 24px auto;">
-  <div class="quiz-header-bar">
-    <div>
-      <span class="section-label">Take quiz</span>
-      <h2 class="section-title" style="margin-bottom: 4px;">{{ quiz.title }}</h2>
-      <span class="quiz-progress">Question {{ q_index + 1 }} of {{ total }}</span>
-    </div>
-    {% if time_limit > 0 %}
-    <div class="quiz-timer" id="quiz-timer">
+    <div class="quiz-header-bar">
+      <div>
+        <span class="section-label">Take quiz</span>
+        <h2 class="section-title" style="margin-bottom: 4px;">{{ quiz.title }}</h2>
+        <span class="quiz-progress">Question {{ q_index + 1 }} of {{ total }}</span>
+      </div>
+      <button type="button" onclick="submitAction('exit')" class="btn-action btn-exit">
+        <i class="fa-solid fa-door-open"></i> Exit Quiz
+      </button>
+      {% if time_limit > 0 %}
+      <div class="quiz-timer" id="quiz-timer">
       <i class="fa-solid fa-clock"></i>
       <span id="timer-display">{{ "%02d:%02d"|format(time_remaining//60, time_remaining%60) }}</span>
     </div>
@@ -151,6 +154,12 @@
   .matching-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .matching-left { font-weight: 600; color: var(--color-text-dark); flex: 1; }
   .matching-row select { flex: 0 0 220px; padding: 12px 16px; border: 1px solid var(--color-border-input); border-radius: 12px; font-size: 0.95rem; font-family: inherit; background: var(--color-bg-white); }
+  .btn-danger { background: #b91c1c; color: #fff; border: none; }
+  .btn-danger:hover { background: #991b1b; }
+  .btn-exit { background: #ef4444; color: #fff; border: none; padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-exit:hover { background: #dc2626; }
+  .btn-exit i { font-size: 0.9rem; }
+  .quiz-header-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
 </style>
 
 {% endblock %}

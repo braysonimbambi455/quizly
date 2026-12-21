@@ -847,6 +847,13 @@ def take_quiz(code):
         action = request.form.get("action", "next")
         chosen = request.form.get("answer")
 
+        if action == "exit":
+            session.pop(f"quiz_start_{quiz_id}", None)
+            session.pop(answers_key, None)
+            session.modified = True
+            flash("Quiz exited. Your progress was not saved.", "info")
+            return redirect(url_for("dashboard"))
+
         qtype = current_q.get("question_type") or "multiple_choice"
         if qtype == "matching":
             pairs = []
