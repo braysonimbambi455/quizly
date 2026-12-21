@@ -1,0 +1,153 @@
+{% extends "base.html" %}{% block content %}
+
+<div class="quiz-header-bar">
+  <div>
+    <span class="section-label">Question analytics</span>
+    <h2 class="section-title" style="margin-bottom: 4px;">{{ quiz.title }}</h2>
+    <span class="quiz-code">Code: {{ quiz.code }}</span>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a href="{{ url_for('quiz_results', qid=quiz.id) }}" class="btn-text"><i class="fa-solid fa-chart-column"></i> Quiz results</a>
+    <a href="{{ url_for('dashboard') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
+  </div>
+</div>
+
+<div class="quiz-stats" style="margin-bottom: 24px;">
+  <div class="stat-card">
+    <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+    <div class="stat-body">
+      <div class="stat-label">Students who answered</div>
+      <div class="stat-value">{{ total_attempts }}</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i class="fa-solid fa-question"></i></div>
+    <div class="stat-body">
+      <div class="stat-label">Questions</div>
+      <div class="stat-value">{{ analytics|length }}</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i class="fa-solid fa-chart-simple"></i></div>
+    <div class="stat-body">
+      <div class="stat-label">Concepts struggling</div>
+      <div class="stat-value">{{ analytics|selectattr('pct', 'lt', 60)|list|length }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom: 24px;">
+  <h3 class="section-title-sm" style="margin-bottom: 16px;">Overview by question</h3>
+  <table class="analytics-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Question</th>
+        <th>Type</th>
+        <th>Attempted</th>
+        <th>Correct</th>
+        <th>Struggle</th>
+        <th>Score</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in analytics %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td class="analytics-q">{{ a.question }}</td>
+        <td><span class="type-tag">{{ a.question_type.replace('_', ' ') }}</span></td>
+        <td>{{ a.answered }}</td>
+        <td>{{ a.correct }}</td>
+        <td>{{ a.incorrect }}</td>
+        <td>
+          {% if a.answered == 0 %}
+          <span class="analytics-score">—</span>
+          {% else %}
+          <span class="analytics-score {% if a.pct < 50 %}score-low{% elif a.pct < 75 %}score-mid{% else %}score-high{% endif %}">{{ a.pct }}%</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% for a in analytics %}
+<div class="card question-analytics-card">
+  <div class="qa-header">
+    <div>
+      <span class="section-label">Question {{ loop.index }}</span>
+      <h3 class="section-title" style="font-size: 18px; margin: 0;">{{ a.question }}</h3>
+    </div>
+    <span class="type-tag">{{ a.question_type.replace('_', ' ') }}</span>
+  </div>
+
+  <p class="qa-sub">
+    {{ a.correct }} of {{ a.answered }} answered correctly ({{ a.pct }}%)
+  </p>
+
+  {% if a.question_type == 'matching' %}
+  <h4 class="qa-sub-heading">Pair accuracy</h4>
+  <table class="analytics-table">
+    <thead><tr><th>Left</th><th>Correct right</th><th>Hits</th><th>Rate</th></tr></thead>
+    <tbody>
+      {% for p in a.pair_stats %}
+      <tr>
+        <td>{{ p.left }}</td>
+        <td>{{ p.correct_right }}</td>
+        <td>{{ p.correct }} / {{ a.answered }}</td>
+        <td>
+          {% if a.answered == 0 %}—{% else %}{{ (p.correct * 100.0 / a.answered) | round(1) }}%{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% elif a.distribution %}
+  <h4 class="qa-sub-heading">Answer distribution</h4>
+  <table class="analytics-table">
+    <thead><tr><th>Answer</th><th>Count</th><th>Share</th></tr></thead>
+    <tbody>
+      {% for opt, count in a.distribution.items() %}
+      <tr>
+        <td>{{ opt }}</td>
+        <td>{{ count }}</td>
+        <td>{% if a.answered == 0 %}—{% else %}{{ (count * 100.0 / a.answered) | round(1) }}%{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if a.incorrect > 0 %}
+  <div class="qa-insight">
+    <i class="fa-solid fa-lightbulb"></i>
+    {{ a.incorrect }} student{{ 's' if a.incorrect != 1 else '' }} missed this {{ a.question_type.replace('_', ' ') }} question.
+    {% if a.pct < 60 %}This concept needs reteaching.{% else %}Reinforce this topic before the next quiz.{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endfor %}
+
+<style>
+  .quiz-header-bar { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .quiz-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .analytics-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  .analytics-table th { text-align: left; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-light); padding: 10px 12px; border-bottom: 1px solid var(--color-border-light); }
+  .analytics-table td { padding: 12px; border-bottom: 1px solid var(--color-border-light); font-size: 0.95rem; color: var(--color-text-base); }
+  .analytics-table tbody tr:hover { background: #f8f9fc; }
+  .analytics-q { max-width: 420px; }
+  .analytics-score { font-weight: 700; }
+  .score-low { color: #b91c1c; }
+  .score-mid { color: #b86b00; }
+  .score-high { color: #166534; }
+  .question-analytics-card { margin-bottom: 16px; }
+  .qa-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+  .qa-sub { margin: 0 0 12px; color: var(--color-text-base); }
+  .qa-sub-heading { margin: 16px 0 4px; font-size: 1rem; color: var(--color-text-dark); }
+  .qa-insight { margin-top: 16px; padding: 12px 16px; background: #f0f4fb; border: 1px solid var(--color-border-light); border-radius: 12px; color: var(--color-text-base); font-size: 0.95rem; }
+  .qa-insight i { color: var(--color-primary); margin-right: 8px; }
+  .type-tag { padding: 4px 10px; background: #e0e7ff; color: #3730a3; border-radius: 999px; font-size: 0.75rem; text-transform: capitalize; }
+</style>
+
+{% endblock %}

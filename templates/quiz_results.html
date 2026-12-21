@@ -7,6 +7,7 @@
     <a href="{{ url_for('dashboard') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
   </div>
   <span class="quiz-code">Code: {{ quiz.code }}</span>
+  <a href="{{ url_for('question_analytics', qid=quiz.id) }}" class="btn-primary" style="display:inline-block; margin-top: 8px;"><i class="fa-solid fa-chart-simple"></i> Question Analytics</a>
 </div>
 
 {% if quiz.available_from or quiz.available_until %}

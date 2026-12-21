@@ -32,12 +32,16 @@
   </div>
   {% endif %}
 
+  {% set qtype = question.question_type or 'multiple_choice' %}
+
   <form method="post" id="quiz-form" class="quiz-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" id="action-input" value="next">
 
     <div class="question-card">
       <p class="question-text"><b>Q{{ q_index + 1 }}:</b> {{ question.question }}</p>
+
+      {% if qtype == 'multiple_choice' or qtype == 'true_false' %}
       <div class="options-list">
         {% for opt in question.options.split('|') %}
         <label class="option-label">
@@ -46,6 +50,34 @@
         </label>
         {% endfor %}
       </div>
+
+      {% elif qtype == 'short_answer' %}
+      <div class="form-field">
+        <label for="answer">Your answer</label>
+        <input id="answer" name="answer" type="text" placeholder="Type your answer"
+               value="{{ current_answer or '' }}" autocomplete="off">
+      </div>
+
+      {% else %}
+      {# matching #}
+      {% set parts = (question.options or '').split('::') %}
+      {% set lefts = parts[0].split('|') if parts|length > 0 else [] %}
+      {% set rights = parts[1].split('|') if parts|length > 1 else [] %}
+      <div class="matching-builder">
+        <p class="matching-hint">Match each left item to its correct right item.</p>
+        {% for j in range(3) %}
+        <div class="matching-row">
+          <span class="matching-left">{{ lefts[j] if j < lefts|length else '' }}</span>
+          <select name="match_{{ j }}" id="match_{{ j }}">
+            <option value="">Select...</option>
+            {% for r in range(3) %}
+            <option value="{{ r + 1 }}" {% if current_match and current_match[j] == r + 1 %}selected{% endif %}>{{ rights[r] if r < rights|length else '' }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
     </div>
 
     <div class="quiz-nav">
@@ -114,6 +146,11 @@
   .quiz-form { display: flex; flex-direction: column; gap: 20px; }
   .question-text { margin: 0 0 20px; font-size: 1.25rem; color: var(--color-text-dark); line-height: 1.5; }
   .option-label span { font-size: 1rem; color: var(--color-text-base); }
+  .matching-builder { border: 1px solid var(--color-border-light); border-radius: 16px; padding: 16px; background: var(--color-bg-form); display: flex; flex-direction: column; gap: 12px; }
+  .matching-hint { color: var(--color-text-light); font-size: 0.85rem; margin: 0; }
+  .matching-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .matching-left { font-weight: 600; color: var(--color-text-dark); flex: 1; }
+  .matching-row select { flex: 0 0 220px; padding: 12px 16px; border: 1px solid var(--color-border-input); border-radius: 12px; font-size: 0.95rem; font-family: inherit; background: var(--color-bg-white); }
 </style>
 
 {% endblock %}

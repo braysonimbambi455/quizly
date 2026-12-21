@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block content %}
 
-<div class="card" style="max-width: 800px; margin: 32px auto;">
+<div class="card" style="max-width: 820px; margin: 32px auto;">
   <div class="page-header-row">
     <div>
       <span class="section-label">Edit questions</span>
@@ -27,43 +27,92 @@
 
     <div id="questions-container">
       {% for q in questions %}
-        {% set opts = q.options.split('|') %}
         {% set qi = loop.index0 %}
-        <div class="question-editor-card" data-index="{{ qi }}">
+        {% set qtype = q.question_type or 'multiple_choice' %}
+        <div class="question-editor-card" data-idx="{{ qi }}" data-type="{{ qtype }}">
           <div class="question-editor-header">
             <strong style="color: var(--color-text-dark);">Question {{ loop.index }}</strong>
-            {% if attempt_count == 0 %}
-            <button type="button" class="btn-action btn-danger btn-sm" onclick="this.closest('.question-editor-card').remove()">
-              <i class="fa-solid fa-xmark"></i> Remove
-            </button>
-            {% endif %}
+            <div style="display:flex; gap: 8px; align-items:center; flex-wrap: wrap;">
+              <select class="type-select" onchange="onTypeChange({{ qi }}, this.value)" style="padding: 8px 12px; border: 1px solid var(--color-border-input); border-radius: 12px; font-size: 0.9rem; font-family: inherit; background: var(--color-bg-white);">
+                <option value="multiple_choice" {% if qtype == 'multiple_choice' %}selected{% endif %}>Multiple choice</option>
+                <option value="true_false" {% if qtype == 'true_false' %}selected{% endif %}>True / False</option>
+                <option value="short_answer" {% if qtype == 'short_answer' %}selected{% endif %}>Short answer</option>
+                <option value="matching" {% if qtype == 'matching' %}selected{% endif %}>Matching</option>
+              </select>
+              {% if attempt_count == 0 %}
+              <button type="button" class="btn-action btn-danger btn-sm" onclick="this.closest('.question-editor-card').remove()"><i class="fa-solid fa-xmark"></i> Remove</button>
+              {% endif %}
+            </div>
           </div>
 
           <input type="hidden" name="q{{ qi }}_id" value="{{ q.id }}">
+          <input type="hidden" name="q{{ qi }}_type" value="{{ qtype }}">
 
-          <div class="form-field">
+          <div class="form-field" style="margin-bottom: 12px;">
             <label for="q{{ qi }}">Question text</label>
-            <textarea id="q{{ qi }}" name="q{{ qi }}" rows="2" {% if attempt_count > 0 %}readonly{% endif %} required>{{ q.question }}</textarea>
+            <input id="q{{ qi }}" name="q{{ qi }}" value="{{ q.question }}" {% if attempt_count > 0 %}readonly{% endif %} required>
           </div>
 
-          <div class="options-grid">
-            {% for opt in opts %}
-            <div class="form-field">
-              <label for="q{{ qi }}_o{{ loop.index0 }}">Option {{ 'ABCD'[loop.index0] }}</label>
-              <input id="q{{ qi }}_o{{ loop.index0 }}" name="q{{ qi }}_o{{ loop.index0 }}" value="{{ opt }}" {% if attempt_count > 0 %}readonly{% endif %} required>
-            </div>
-            {% endfor %}
-          </div>
-
-          <div class="form-field">
-            <label for="q{{ qi }}_ans">Correct answer</label>
-            <select id="q{{ qi }}_ans" name="q{{ qi }}_ans" {% if attempt_count > 0 %}disabled{% endif %} required>
-              {% for opt in opts %}
-              <option value="{{ opt }}" {% if opt == q.answer %}selected{% endif %}>
-                {{ 'ABCD'[loop.index0] }} — {{ opt }}
-              </option>
-              {% endfor %}
-            </select>
+          <div class="type-fields">
+            {% if qtype == 'multiple_choice' %}
+              {% set opts = q.options.split('|') %}
+              <div class="options-grid">
+                {% for n in range(4) %}
+                <div class="form-field">
+                  <label for="q{{ qi }}_o{{ n }}">Option {{ n + 1 }}</label>
+                  <input id="q{{ qi }}_o{{ n }}" name="q{{ qi }}_o{{ n }}" value="{{ opts[n] if n < opts|length else '' }}" {% if attempt_count > 0 %}readonly{% endif %} required>
+                </div>
+                {% endfor %}
+              </div>
+              <div class="form-field">
+                <label for="q{{ qi }}_ans">Correct answer</label>
+                <select id="q{{ qi }}_ans" name="q{{ qi }}_ans" {% if attempt_count > 0 %}disabled{% endif %} required>
+                  {% for opt in opts %}
+                  <option value="{{ opt }}" {% if opt == q.answer %}selected{% endif %}>Option {{ loop.index0 + 1 }} — {{ opt }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% elif qtype == 'true_false' %}
+              <div class="form-field">
+                <label for="q{{ qi }}_ans">Correct answer</label>
+                <select id="q{{ qi }}_ans" name="q{{ qi }}_ans" {% if attempt_count > 0 %}disabled{% endif %} required>
+                  <option value="True" {% if q.answer == 'True' %}selected{% endif %}>True</option>
+                  <option value="False" {% if q.answer == 'False' %}selected{% endif %}>False</option>
+                </select>
+              </div>
+            {% elif qtype == 'short_answer' %}
+              <div class="form-field">
+                <label for="q{{ qi }}_ans">Correct answer</label>
+                <input id="q{{ qi }}_ans" name="q{{ qi }}_ans" value="{{ q.answer }}" {% if attempt_count > 0 %}readonly{% endif %} required>
+                <small>Separate alternative acceptable answers with a pipe (|).</small>
+              </div>
+            {% else %}
+              <div class="matching-builder">
+                <p class="matching-hint">Each left item is paired with a different right item.</p>
+                <div class="options-grid">
+                  {% for n in range(3) %}
+                  <div class="form-field">
+                    <label for="q{{ qi }}_l{{ n }}">Left item {{ n + 1 }}</label>
+                    <input id="q{{ qi }}_l{{ n }}" name="q{{ qi }}_l{{ n }}" value="{{ q.lefts[n] if n < q.lefts|length else '' }}" {% if attempt_count > 0 %}readonly{% endif %} required>
+                  </div>
+                  <div class="form-field">
+                    <label for="q{{ qi }}_r{{ n }}">Right item {{ n + 1 }}</label>
+                    <input id="q{{ qi }}_r{{ n }}" name="q{{ qi }}_r{{ n }}" value="{{ q.rights[n] if n < q.rights|length else '' }}" {% if attempt_count > 0 %}readonly{% endif %} required>
+                  </div>
+                  {% endfor %}
+                </div>
+                {% for n in range(3) %}
+                <div class="form-field">
+                  <label for="q{{ qi }}_p{{ n }}">Left {{ n + 1 }} matches Right</label>
+                  <select id="q{{ qi }}_p{{ n }}" name="q{{ qi }}_p{{ n }}" {% if attempt_count > 0 %}disabled{% endif %} required>
+                    <option value="1" {% if q.pairing[n] == 1 %}selected{% endif %}>Right 1</option>
+                    <option value="2" {% if q.pairing[n] == 2 %}selected{% endif %}>Right 2</option>
+                    <option value="3" {% if q.pairing[n] == 3 %}selected{% endif %}>Right 3</option>
+                  </select>
+                </div>
+                {% endfor %}
+              </div>
+            {% endif %}
           </div>
         </div>
       {% endfor %}
@@ -79,61 +128,116 @@
 
   {% if attempt_count == 0 %}
   <script>
-    let nextIndex = {{ questions|length }};
-    function addQuestion() {
-      const container = document.getElementById('questions-container');
-      const idx = nextIndex++;
-      const card = document.createElement('div');
-      card.className = 'question-editor-card';
-      card.dataset.index = idx;
-      card.innerHTML = `
-        <div class="question-editor-header">
-          <strong style="color: var(--color-text-dark);">New question</strong>
-          <button type="button" class="btn-action btn-danger btn-sm" onclick="this.closest('.question-editor-card').remove()">
-            <i class="fa-solid fa-xmark"></i> Remove
-          </button>
-        </div>
-        <div class="form-field">
-          <label for="q${idx}">Question text</label>
-          <textarea id="q${idx}" name="q${idx}" rows="2" required></textarea>
-        </div>
-        <div class="options-grid">
-          ${['A','B','C','D'].map((letter, j) => `
-            <div class="form-field">
-              <label for="q${idx}_o${j}">Option ${letter}</label>
-              <input id="q${idx}_o${j}" name="q${idx}_o${j}" required>
-            </div>
-          `).join('')}
-        </div>
-        <div class="form-field">
-          <label for="q${idx}_ans">Correct answer</label>
-          <select id="q${idx}_ans" name="q${idx}_ans" required>
-            <option value="">— select correct answer —</option>
+  const TYPE_LABELS = {
+    multiple_choice: "Multiple choice",
+    true_false: "True / False",
+    short_answer: "Short answer",
+    matching: "Matching"
+  };
+
+  let nextIndex = {{ questions|length }};
+
+  function mcFields(idx) {
+    return `
+      <div class="options-grid">
+        <div class="form-field"><label for="q${idx}_o0">Option 1</label><input id="q${idx}_o0" name="q${idx}_o0" placeholder="Option 1" required></div>
+        <div class="form-field"><label for="q${idx}_o1">Option 2</label><input id="q${idx}_o1" name="q${idx}_o1" placeholder="Option 2" required></div>
+        <div class="form-field"><label for="q${idx}_o2">Option 3</label><input id="q${idx}_o2" name="q${idx}_o2" placeholder="Option 3" required></div>
+        <div class="form-field"><label for="q${idx}_o3">Option 4</label><input id="q${idx}_o3" name="q${idx}_o3" placeholder="Option 4" required></div>
+      </div>
+      <div class="form-field"><label for="q${idx}_ans">Correct answer</label><select id="q${idx}_ans" name="q${idx}_ans" required><option value="">Select correct answer</option></select></div>`;
+  }
+  function tfFields(idx) {
+    return `<div class="form-field"><label for="q${idx}_ans">Correct answer</label>
+      <select id="q${idx}_ans" name="q${idx}_ans" required><option value="True">True</option><option value="False">False</option></select></div>`;
+  }
+  function shortAnswerFields(idx) {
+    return `<div class="form-field"><label for="q${idx}_ans">Correct answer</label>
+      <input id="q${idx}_ans" name="q${idx}_ans" placeholder="e.g. Photosynthesis" required>
+      <small>Separate alternative acceptable answers with a pipe (|).</small></div>`;
+  }
+  function matchingFields(idx) {
+    return `<div class="matching-builder"><p class="matching-hint">Each left item is paired with a different right item.</p>
+      <div class="options-grid">
+        <div class="form-field"><label for="q${idx}_l0">Left item 1</label><input id="q${idx}_l0" name="q${idx}_l0" placeholder="e.g. Mitochondria" required></div>
+        <div class="form-field"><label for="q${idx}_r0">Right item 1</label><input id="q${idx}_r0" name="q${idx}_r0" placeholder="e.g. Powerhouse" required></div>
+        <div class="form-field"><label for="q${idx}_l1">Left item 2</label><input id="q${idx}_l1" name="q${idx}_l1" placeholder="e.g. Ribosome" required></div>
+        <div class="form-field"><label for="q${idx}_r1">Right item 2</label><input id="q${idx}_r1" name="q${idx}_r1" placeholder="e.g. Protein builder" required></div>
+        <div class="form-field"><label for="q${idx}_l2">Left item 3</label><input id="q${idx}_l2" name="q${idx}_l2" placeholder="e.g. Nucleus" required></div>
+        <div class="form-field"><label for="q${idx}_r2">Right item 3</label><input id="q${idx}_r2" name="q${idx}_r2" placeholder="e.g. Control centre" required></div>
+      </div>
+      <div class="form-field"><label for="q${idx}_p0">Left 1 matches Right</label><select id="q${idx}_p0" name="q${idx}_p0" required><option value="1">Right 1</option><option value="2">Right 2</option><option value="3">Right 3</option></select></div>
+      <div class="form-field"><label for="q${idx}_p1">Left 2 matches Right</label><select id="q${idx}_p1" name="q${idx}_p1" required><option value="1">Right 1</option><option value="2">Right 2</option><option value="3">Right 3</option></select></div>
+      <div class="form-field"><label for="q${idx}_p2">Left 3 matches Right</label><select id="q${idx}_p2" name="q${idx}_p2" required><option value="1">Right 1</option><option value="2">Right 2</option><option value="3">Right 3</option></select></div>
+    </div>`;
+  }
+  function fieldsFor(type, idx) {
+    if (type === "true_false") return tfFields(idx);
+    if (type === "short_answer") return shortAnswerFields(idx);
+    if (type === "matching") return matchingFields(idx);
+    return mcFields(idx);
+  }
+
+  function syncAnswerSelect(idx) {
+    const card = document.querySelector(`.question-editor-card[data-idx="${idx}"]`);
+    if (!card) return;
+    const sel = card.querySelector(`select[name="q${idx}_ans"]`);
+    if (!sel) return;
+    const opts = [0,1,2,3].map(j => card.querySelector(`input[name="q${idx}_o${j}"]`).value);
+    const current = sel.value;
+    sel.innerHTML = opts.map((v, j) => `<option value="${v}">Option ${j + 1}${v ? ' — ' + v : ''}</option>`).join('');
+    if (current) sel.value = current;
+  }
+
+  function onTypeChange(idx, type) {
+    const card = document.querySelector(`.question-editor-card[data-idx="${idx}"]`);
+    if (!card) return;
+    card.querySelector('.type-fields').innerHTML = fieldsFor(type, idx);
+    card.dataset.type = type;
+    card.querySelector('.type-select').value = type;
+    const typeInput = card.querySelector(`input[name="q${idx}_type"]`);
+    if (typeInput) typeInput.value = type;
+    if (type === "multiple_choice") {
+      for (let j = 0; j < 4; j++) {
+        const inp = card.querySelector(`input[name="q${idx}_o${j}"]`);
+        if (inp) inp.addEventListener('input', () => syncAnswerSelect(idx));
+      }
+      syncAnswerSelect(idx);
+    }
+  }
+
+  function addQuestion() {
+    const idx = nextIndex++;
+    const wrapper = document.createElement('div');
+    wrapper.id = `qcard-${idx}`;
+    wrapper.innerHTML = `<div class="question-editor-card" data-idx="${idx}" data-type="multiple_choice">
+      <div class="question-editor-header">
+        <strong style="color: var(--color-text-dark);">Question ${idx + 1}</strong>
+        <div style="display:flex; gap: 8px; align-items:center; flex-wrap: wrap;">
+          <select class="type-select" onchange="onTypeChange(${idx}, this.value)" style="padding: 8px 12px; border: 1px solid var(--color-border-input); border-radius: 12px; font-size: 0.9rem; font-family: inherit; background: var(--color-bg-white);">
+            <option value="multiple_choice" selected>Multiple choice</option>
+            <option value="true_false">True / False</option>
+            <option value="short_answer">Short answer</option>
+            <option value="matching">Matching</option>
           </select>
+          <button type="button" class="btn-action btn-danger btn-sm" onclick="this.closest('.question-editor-card').remove()"><i class="fa-solid fa-xmark"></i> Remove</button>
         </div>
-      `;
-      container.appendChild(card);
-      syncAnswerDropdowns();
+      </div>
+      <input type="hidden" name="q${idx}_type" value="multiple_choice">
+      <div class="form-field" style="margin-bottom: 12px;">
+        <label for="q${idx}">Question text</label>
+        <input id="q${idx}" name="q${idx}" placeholder="Enter the question" required>
+      </div>
+      <div class="type-fields">${mcFields(idx)}</div>
+    </div>`;
+    document.getElementById('questions-container').appendChild(wrapper);
+    const card = wrapper.firstElementChild;
+    for (let j = 0; j < 4; j++) {
+      const inp = card.querySelector(`input[name="q${idx}_o${j}"]`);
+      if (inp) inp.addEventListener('input', () => syncAnswerSelect(idx));
     }
-
-    function syncAnswerDropdowns() {
-      document.querySelectorAll('.question-editor-card').forEach(card => {
-        const idx = card.dataset.index;
-        const select = card.querySelector(`select[name="q${idx}_ans"]`);
-        if (!select) return;
-        const current = select.value;
-        const options = [0,1,2,3].map(j => card.querySelector(`input[name="q${idx}_o${j}"]`).value);
-        const letters = ['A','B','C','D'];
-        select.innerHTML = options.map((v, j) =>
-          `<option value="${v}">${letters[j]} — ${v || '(empty)'}</option>`
-        ).join('');
-        if (current) select.value = current;
-      });
-    }
-
-    document.addEventListener('input', (e) => {
-      if (e.target.matches('input[name*="_o"]')) syncAnswerDropdowns();
-    });
+    syncAnswerSelect(idx);
+  }
   </script>
   {% endif %}
 </div>
@@ -143,8 +247,10 @@
   .quiz-form { display: flex; flex-direction: column; gap: 20px; }
   .btn-row { display: flex; gap: 12px; flex-wrap: wrap; }
   .question-editor-card { background: var(--color-bg-card); border: 1px solid var(--color-border-light); border-radius: 16px; padding: 24px; margin-bottom: 16px; }
-  .question-editor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .question-editor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px; }
   .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .matching-builder { border: 1px solid var(--color-border-light); border-radius: 16px; padding: 16px; background: var(--color-bg-form); display: flex; flex-direction: column; gap: 12px; }
+  .matching-hint { color: var(--color-text-light); font-size: 0.85rem; margin: 0; }
   .info-box-warning { margin-bottom: 20px; }
 </style>
 

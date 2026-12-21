@@ -1,11 +1,11 @@
 {% extends "base.html" %}{% block content %}
 
-<div class="card" style="max-width: 720px; margin: 32px auto;">
+<div class="card" style="max-width: 760px; margin: 32px auto;">
   <div class="page-header-row">
     <div>
       <span class="section-label">Create a quiz</span>
       <h2 class="section-title" style="margin-bottom: 0;">New Quiz</h2>
-      <p class="section-sub" style="margin: 4px 0 0;">Build a multiple-choice quiz and share the code with your class.</p>
+      <p class="section-sub" style="margin: 4px 0 0;">Build a quiz with multiple choice, true/false, short answer, or matching questions.</p>
     </div>
     <a href="{{ url_for('dashboard') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back to dashboard</a>
   </div>
@@ -42,62 +42,162 @@
       <button type="submit" class="btn-primary">Save Quiz</button>
     </div>
   </form>
+</div>
 
-  <script>
-let i=0;
-function addQ(){
-  const d=document.createElement('div'); d.className='card question-editor-card';
-  d.innerHTML=`<div class="question-editor-header">
-    <strong style="color: var(--color-text-dark);">Question ${i+1}</strong>
-    <button type="button" onclick="this.closest('.question-editor-card').remove()" class="btn-action btn-danger btn-sm">
-      <i class="fa-solid fa-xmark"></i> Remove
-    </button>
-  </div>
-  <div class="form-field">
-    <label for="q${i}">Question text</label>
-    <input id="q${i}" name="q${i}" placeholder="Enter the question" required>
-  </div>
-  <div class="options-grid">
-    <div class="form-field">
-      <label for="q${i}_o0">Option 1</label>
-      <input id="q${i}_o0" name="q${i}_o0" placeholder="Option 1" required>
+<script>
+const TYPE_LABELS = {
+  multiple_choice: "Multiple choice",
+  true_false: "True / False",
+  short_answer: "Short answer",
+  matching: "Matching"
+};
+
+let i = 0;
+
+function mcFields(idx) {
+  return `
+    <div class="options-grid">
+      <div class="form-field"><label for="q${idx}_o0">Option 1</label><input id="q${idx}_o0" name="q${idx}_o0" placeholder="Option 1" required></div>
+      <div class="form-field"><label for="q${idx}_o1">Option 2</label><input id="q${idx}_o1" name="q${idx}_o1" placeholder="Option 2" required></div>
+      <div class="form-field"><label for="q${idx}_o2">Option 3</label><input id="q${idx}_o2" name="q${idx}_o2" placeholder="Option 3" required></div>
+      <div class="form-field"><label for="q${idx}_o3">Option 4</label><input id="q${idx}_o3" name="q${idx}_o3" placeholder="Option 4" required></div>
     </div>
-    <div class="form-field">
-      <label for="q${i}_o1">Option 2</label>
-      <input id="q${i}_o1" name="q${i}_o1" placeholder="Option 2" required>
-    </div>
-    <div class="form-field">
-      <label for="q${i}_o2">Option 3</label>
-      <input id="q${i}_o2" name="q${i}_o2" placeholder="Option 3" required>
-    </div>
-    <div class="form-field">
-      <label for="q${i}_o3">Option 4</label>
-      <input id="q${i}_o3" name="q${i}_o3" placeholder="Option 4" required>
-    </div>
-  </div>
-  <div class="form-field" style="margin-top: 8px;">
-    <label for="q${i}_ans">Correct answer</label>
-    <select id="q${i}_ans" name="q${i}_ans" required>
-      <option value="">Select correct answer</option>
-    </select>
-  </div>`;
-  document.getElementById('qs').appendChild(d);
-  const sel=d.querySelector('select');
-  for(let j=0;j<4;j++){const o=document.createElement('option');o.value=`opt${j}`;o.textContent=`Option ${j+1}`;sel.appendChild(o);}
-  for(let j=0;j<4;j++){const inp=d.querySelector(`input[name="q${i}_o${j}"]`);inp.addEventListener('input',()=>{sel.options[j+1].value=inp.value;sel.options[j+1].textContent=inp.value||`Option ${j+1}`;});}
-  i++;
+    <div class="form-field"><label for="q${idx}_ans">Correct answer</label><select id="q${idx}_ans" name="q${idx}_ans" required><option value="">Select correct answer</option></select></div>`;
 }
+
+function tfFields(idx) {
+  return `
+    <div class="form-field">
+      <label for="q${idx}_ans">Correct answer</label>
+      <select id="q${idx}_ans" name="q${idx}_ans" required>
+        <option value="True">True</option>
+        <option value="False">False</option>
+      </select>
+    </div>`;
+}
+
+function shortAnswerFields(idx) {
+  return `
+    <div class="form-field">
+      <label for="q${idx}_ans">Correct answer</label>
+      <input id="q${idx}_ans" name="q${idx}_ans" placeholder="e.g. Photosynthesis" required>
+      <small>Separate alternative acceptable answers with a pipe (|), e.g. Photosynthesis|food making.</small>
+    </div>`;
+}
+
+function matchingFields(idx) {
+  return `
+    <div class="matching-builder">
+      <p class="matching-hint">Each left item is paired with a different right item.</p>
+      <div class="options-grid">
+        <div class="form-field"><label for="q${idx}_l0">Left item 1</label><input id="q${idx}_l0" name="q${idx}_l0" placeholder="e.g. Mitochondria" required></div>
+        <div class="form-field"><label for="q${idx}_r0">Right item 1</label><input id="q${idx}_r0" name="q${idx}_r0" placeholder="e.g. Powerhouse" required></div>
+        <div class="form-field"><label for="q${idx}_l1">Left item 2</label><input id="q${idx}_l1" name="q${idx}_l1" placeholder="e.g. Ribosome" required></div>
+        <div class="form-field"><label for="q${idx}_r1">Right item 2</label><input id="q${idx}_r1" name="q${idx}_r1" placeholder="e.g. Protein builder" required></div>
+        <div class="form-field"><label for="q${idx}_l2">Left item 3</label><input id="q${idx}_l2" name="q${idx}_l2" placeholder="e.g. Nucleus" required></div>
+        <div class="form-field"><label for="q${idx}_r2">Right item 3</label><input id="q${idx}_r2" name="q${idx}_r2" placeholder="e.g. Control centre" required></div>
+      </div>
+      <div class="form-field"><label for="q${idx}_p0">Left 1 matches Right</label>
+        <select id="q${idx}_p0" name="q${idx}_p0" required><option value="1">Right 1</option><option value="2">Right 2</option><option value="3">Right 3</option></select>
+      </div>
+      <div class="form-field"><label for="q${idx}_p1">Left 2 matches Right</label>
+        <select id="q${idx}_p1" name="q${idx}_p1" required><option value="1">Right 1</option><option value="2">Right 2</option><option value="3">Right 3</option></select>
+      </div>
+      <div class="form-field"><label for="q${idx}_p2">Left 3 matches Right</label>
+        <select id="q${idx}_p2" name="q${idx}_p2" required><option value="1">Right 1</option><option value="2">Right 2</option><option value="3">Right 3</option></select>
+      </div>
+    </div>`;
+}
+
+function fieldsFor(type, idx) {
+  if (type === "true_false") return tfFields(idx);
+  if (type === "short_answer") return shortAnswerFields(idx);
+  if (type === "matching") return matchingFields(idx);
+  return mcFields(idx);
+}
+
+function cardHTML(idx, type) {
+  type = type || "multiple_choice";
+  const options = Object.entries(TYPE_LABELS).map(([v, l]) =>
+    `<option value="${v}" ${v === type ? 'selected' : ''}>${l}</option>`).join('');
+  return `
+  <div class="card question-editor-card" data-idx="${idx}" data-type="${type}">
+    <div class="question-editor-header">
+      <strong style="color: var(--color-text-dark);">Question ${idx + 1}</strong>
+      <div style="display:flex; gap: 8px; align-items:center; flex-wrap: wrap;">
+        <select class="type-select" onchange="onTypeChange(${idx}, this.value)" style="padding: 8px 12px; border: 1px solid var(--color-border-input); border-radius: 12px; font-size: 0.9rem; font-family: inherit; background: var(--color-bg-white);">
+          ${options}
+        </select>
+        <button type="button" class="btn-action btn-danger btn-sm" onclick="this.closest('.question-editor-card').remove()"><i class="fa-solid fa-xmark"></i> Remove</button>
+      </div>
+    </div>
+    <input type="hidden" name="q${idx}_type" value="${type}">
+    <div class="form-field" style="margin-bottom: 12px;">
+      <label for="q${idx}">Question text</label>
+      <input id="q${idx}" name="q${idx}" placeholder="Enter the question" required>
+    </div>
+    <div class="type-fields">${fieldsFor(type, idx)}</div>
+  </div>`;
+}
+
+function syncAnswerSelect(idx) {
+  const card = document.querySelector(`.question-editor-card[data-idx="${idx}"]`);
+  if (!card) return;
+  const sel = card.querySelector(`select[name="q${idx}_ans"]`);
+  if (!sel) return;
+  const opts = [0,1,2,3].map(j => card.querySelector(`input[name="q${idx}_o${j}"]`).value);
+  const current = sel.value;
+  sel.innerHTML = opts.map((v, j) => `<option value="${v}">Option ${j + 1}${v ? ' — ' + v : ''}</option>`).join('');
+  if (current) sel.value = current;
+}
+
+function onTypeChange(idx, type) {
+  const card = document.querySelector(`.question-editor-card[data-idx="${idx}"]`);
+  if (!card) return;
+  const textInput = card.querySelector(`input[name="q${idx}"]`);
+  const fieldsEl = card.querySelector('.type-fields');
+  fieldsEl.innerHTML = fieldsFor(type, idx);
+  card.dataset.type = type;
+  const typeInput = card.querySelector(`input[name="q${idx}_type"]`);
+  if (typeInput) typeInput.value = type;
+  card.querySelector('.type-select').value = type;
+  // Rebind MC option inputs to the answer dropdown.
+  if (type === "multiple_choice") {
+    for (let j = 0; j < 4; j++) {
+      const inp = card.querySelector(`input[name="q${idx}_o${j}"]`);
+      if (inp) inp.addEventListener('input', () => syncAnswerSelect(idx));
+    }
+    syncAnswerSelect(idx);
+  }
+}
+
+function addQ() {
+  const idx = i;
+  i++;
+  const wrapper = document.createElement('div');
+  wrapper.id = `qcard-${idx}`;
+  wrapper.innerHTML = cardHTML(idx, "multiple_choice");
+  document.getElementById('qs').appendChild(wrapper);
+  const card = wrapper.firstElementChild;
+  for (let j = 0; j < 4; j++) {
+    const inp = card.querySelector(`input[name="q${idx}_o${j}"]`);
+    if (inp) inp.addEventListener('input', () => syncAnswerSelect(idx));
+  }
+  syncAnswerSelect(idx);
+}
+
 addQ();
 </script>
-</div>
 
 <style>
   .page-header-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
   .quiz-form { display: flex; flex-direction: column; gap: 20px; }
   .btn-row { display: flex; gap: 12px; flex-wrap: wrap; }
   .question-editor-card { padding: 20px; margin-bottom: 16px; }
-  .question-editor-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+  .question-editor-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
   .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .matching-builder { border: 1px solid var(--color-border-light); border-radius: 16px; padding: 16px; background: var(--color-bg-form); display: flex; flex-direction: column; gap: 12px; }
+  .matching-hint { color: var(--color-text-light); font-size: 0.85rem; margin: 0; }
 </style>
 
 {% endblock %}

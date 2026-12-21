@@ -66,8 +66,53 @@ def sanitize_input(text, max_len=1000):
     return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace('"', "&quot;").replace("'", "&#x27;"))
 
+QUESTION_TYPES = ("multiple_choice", "true_false", "short_answer", "matching")
+MATCHING_SEPARATOR = "::"
+MATCHING_PAIR_SEPARATOR = ";"
+MATCHING_PAIR_PAIRS = 3
+
+def normalize_short_answer(text):
+    return " ".join((text or "").strip().lower().split())
+
+def split_matching_options(options):
+    """Return (lefts, rights) from a matching options string."""
+    if MATCHING_SEPARATOR in (options or ""):
+        left_part, right_part = options.split(MATCHING_SEPARATOR, 1)
+        return left_part.split("|"), right_part.split("|")
+    return [], []
+
+def parse_matching_answer(answer):
+    """Parse '1:2;2:3;3:1' into a set of (left_idx, right_idx) 1-based pairs."""
+    pairs = set()
+    for part in (answer or "").split(MATCHING_PAIR_SEPARATOR):
+        part = part.strip()
+        if not part or ":" not in part:
+            continue
+        left, right = part.split(":", 1)
+        try:
+            pairs.add((int(left), int(right)))
+        except ValueError:
+            continue
+    return pairs
+
+def format_matching_answer(pairs):
+    return MATCHING_PAIR_SEPARATOR.join(f"{l}:{r}" for l, r in sorted(pairs))
+
+def grade_question(qrow, chosen):
+    """Return 1 if correct else 0. qrow has question_type/options/answer."""
+    qtype = qrow.get("question_type") or "multiple_choice"
+    if chosen is None:
+        return 0
+    if qtype == "short_answer":
+        acceptable = [normalize_short_answer(a) for a in (qrow.get("answer") or "").split("|") if a.strip()]
+        return 1 if normalize_short_answer(chosen) in acceptable else 0
+    if qtype == "matching":
+        return 1 if parse_matching_answer(chosen) == parse_matching_answer(qrow.get("answer")) else 0
+    # multiple_choice / true_false: exact option text match
+    return 1 if chosen == qrow.get("answer") else 0
+
 def parse_questions_from_form(form):
-    """Parse q0..qN_ans from a form. Returns (questions, errors)."""
+    """Parse q0..qN from a form. Returns (questions, errors)."""
     questions = []
     errors = []
     i = 0
@@ -76,23 +121,74 @@ def parse_questions_from_form(form):
         if qtext is None:
             break
         qtext = sanitize_input(qtext)
-        opts = [sanitize_input(form.get(f"q{i}_o{j}", "")) for j in range(4)]
-        ans = sanitize_input(form.get(f"q{i}_ans", ""))
+        qtype = (form.get(f"q{i}_type") or "multiple_choice").strip()
+        if qtype not in QUESTION_TYPES:
+            qtype = "multiple_choice"
         if qtext.strip():
             if not validate_question(qtext):
                 errors.append(f"Question {i+1}: must be 5-500 characters")
-            elif not all(validate_option(o) for o in opts):
-                errors.append(f"Question {i+1}: each option must be 1-200 characters")
-            elif ans not in opts:
-                errors.append(f"Question {i+1}: answer must match one of the options")
-            else:
-                questions.append({
-                    "index": i,
-                    "qtext": qtext,
-                    "options": "|".join(opts),
-                    "answer": ans,
-                    "question_id": form.get(f"q{i}_id") or None,
-                })
+            elif qtype == "multiple_choice":
+                opts = [sanitize_input(form.get(f"q{i}_o{j}", "")) for j in range(4)]
+                ans = sanitize_input(form.get(f"q{i}_ans", ""))
+                if not all(validate_option(o) for o in opts):
+                    errors.append(f"Question {i+1}: each option must be 1-200 characters")
+                elif ans not in opts:
+                    errors.append(f"Question {i+1}: answer must match one of the options")
+                else:
+                    questions.append({
+                        "index": i, "qtext": qtext, "question_type": qtype,
+                        "options": "|".join(opts), "answer": ans,
+                        "question_id": form.get(f"q{i}_id") or None,
+                    })
+            elif qtype == "true_false":
+                ans = sanitize_input(form.get(f"q{i}_ans", ""))
+                if ans not in ("True", "False"):
+                    errors.append(f"Question {i+1}: select True or False as the correct answer")
+                else:
+                    questions.append({
+                        "index": i, "qtext": qtext, "question_type": qtype,
+                        "options": "True|False", "answer": ans,
+                        "question_id": form.get(f"q{i}_id") or None,
+                    })
+            elif qtype == "short_answer":
+                raw = sanitize_input(form.get(f"q{i}_ans", ""))
+                acceptable = [p.strip() for p in raw.split("|") if p.strip()]
+                if not acceptable or not all(1 <= len(p) <= 200 for p in acceptable):
+                    errors.append(f"Question {i+1}: enter at least one correct answer (1-200 chars, separate alternatives with |)")
+                else:
+                    questions.append({
+                        "index": i, "qtext": qtext, "question_type": qtype,
+                        "options": "", "answer": "|".join(acceptable),
+                        "question_id": form.get(f"q{i}_id") or None,
+                    })
+            else:  # matching
+                lefts = [sanitize_input(form.get(f"q{i}_l{j}", "")) for j in range(MATCHING_PAIR_PAIRS)]
+                rights = [sanitize_input(form.get(f"q{i}_r{j}", "")) for j in range(MATCHING_PAIR_PAIRS)]
+                if not all(validate_option(o) for o in lefts + rights):
+                    errors.append(f"Question {i+1}: each matching item must be 1-200 characters")
+                else:
+                    pairs_ok = True
+                    pairs = set()
+                    for j in range(MATCHING_PAIR_PAIRS):
+                        p = form.get(f"q{i}_p{j}")
+                        try:
+                            right_idx = int(p)
+                        except (TypeError, ValueError):
+                            pairs_ok = False
+                            break
+                        if not (1 <= right_idx <= MATCHING_PAIR_PAIRS):
+                            pairs_ok = False
+                            break
+                        pairs.add((j + 1, right_idx))
+                    if not pairs_ok or len(pairs) != MATCHING_PAIR_PAIRS:
+                        errors.append(f"Question {i+1}: match every left item to a different right item")
+                    else:
+                        questions.append({
+                            "index": i, "qtext": qtext, "question_type": qtype,
+                            "options": "|".join(lefts) + MATCHING_SEPARATOR + "|".join(rights),
+                            "answer": format_matching_answer(pairs),
+                            "question_id": form.get(f"q{i}_id") or None,
+                        })
         i += 1
     if not questions:
         errors.append("At least one question required")
@@ -151,6 +247,7 @@ def init_db():
             expires TEXT NOT NULL
         );
         """)
+        cur.execute("ALTER TABLE questions ADD COLUMN IF NOT EXISTS question_type TEXT NOT NULL DEFAULT 'multiple_choice'")
         c.commit()
 
 init_db()
@@ -169,7 +266,7 @@ def finish_quiz(quiz, qs, answers, user_id):
         result_id = cur.fetchone()["id"]
         for q in qs:
             chosen = answers.get(str(q["id"]))
-            is_correct = 1 if chosen == q["answer"] else 0
+            is_correct = 1 if grade_question(q, chosen) else 0
             if is_correct:
                 score += 1
             cur.execute(
@@ -429,8 +526,9 @@ def create_quiz():
             qid = cur.fetchone()["id"]
             for q in questions:
                 cur.execute(
-                    "INSERT INTO questions(quiz_id,question,options,answer) VALUES (%s,%s,%s,%s)",
-                    (qid, q["qtext"], q["options"], q["answer"]))
+                    "INSERT INTO questions(quiz_id,question,options,answer,question_type) "
+                    "VALUES (%s,%s,%s,%s,%s)",
+                    (qid, q["qtext"], q["options"], q["answer"], q.get("question_type", "multiple_choice")))
             c.commit()
         flash(f"Quiz created. Share code: {code}", "success")
         return redirect(url_for("dashboard"))
@@ -492,6 +590,19 @@ def edit_questions(qid):
             return redirect(url_for("dashboard"))
         cur.execute("SELECT * FROM questions WHERE quiz_id=%s ORDER BY id", (qid,))
         questions = cur.fetchall()
+        # Enrich matching questions with parsed left/right items and pairing.
+        enriched = []
+        for q in questions:
+            q = dict(q)
+            qtype = q.get("question_type") or "multiple_choice"
+            if qtype == "matching":
+                q["lefts"], q["rights"] = split_matching_options(q.get("options") or "")
+                pairs = parse_matching_answer(q.get("answer") or "")
+                q["pairing"] = [pairs.get(i + 1, 1) for i in range(MATCHING_PAIR_PAIRS)]
+            else:
+                q["lefts"], q["rights"], q["pairing"] = [], [], []
+            enriched.append(q)
+        questions = enriched
         cur.execute("SELECT COUNT(*) AS cnt FROM results WHERE quiz_id=%s", (qid,))
         attempt_count = cur.fetchone()["cnt"]
     return render_template("edit_questions.html", quiz=quiz,
@@ -533,14 +644,15 @@ def edit_questions_post(qid):
         for q in questions:
             if q["question_id"]:
                 cur.execute(
-                    "UPDATE questions SET question=%s, options=%s, answer=%s "
+                    "UPDATE questions SET question=%s, options=%s, answer=%s, question_type=%s "
                     "WHERE id=%s AND quiz_id=%s",
-                    (q["qtext"], q["options"], q["answer"], int(q["question_id"]), qid))
+                    (q["qtext"], q["options"], q["answer"], q.get("question_type", "multiple_choice"),
+                     int(q["question_id"]), qid))
             else:
                 cur.execute(
-                    "INSERT INTO questions(quiz_id,question,options,answer) "
-                    "VALUES (%s,%s,%s,%s)",
-                    (qid, q["qtext"], q["options"], q["answer"]))
+                    "INSERT INTO questions(quiz_id,question,options,answer,question_type) "
+                    "VALUES (%s,%s,%s,%s,%s)",
+                    (qid, q["qtext"], q["options"], q["answer"], q.get("question_type", "multiple_choice")))
 
         c.commit()
     flash("Questions updated", "success")
@@ -627,9 +739,28 @@ def take_quiz(code):
     current_q = qs[q_index]
     current_answer = session.get(answers_key, {}).get(str(current_q["id"]))
 
+    qtype = current_q.get("question_type") or "multiple_choice"
+    current_match = None
+    if qtype == "matching" and current_answer:
+        pairs = parse_matching_answer(current_answer)
+        current_match = [pairs.get(j + 1, 0) for j in range(MATCHING_PAIR_PAIRS)]
+
     if request.method == "POST":
         action = request.form.get("action", "next")
         chosen = request.form.get("answer")
+
+        qtype = current_q.get("question_type") or "multiple_choice"
+        if qtype == "matching":
+            pairs = []
+            for j in range(MATCHING_PAIR_PAIRS):
+                right_idx = request.form.get(f"match_{j}")
+                try:
+                    right_num = int(right_idx)
+                except (TypeError, ValueError):
+                    right_num = 0
+                if right_num >= 1:
+                    pairs.append((j + 1, right_num))
+            chosen = format_matching_answer(set(pairs)) if pairs else None
 
         if chosen:
             session[answers_key][str(current_q["id"])] = chosen
@@ -645,7 +776,8 @@ def take_quiz(code):
 
     return render_template("take_quiz.html", quiz=quiz, question=current_q,
                            q_index=q_index, total=len(qs), time_limit=time_limit,
-                           time_remaining=time_remaining, current_answer=current_answer)
+                           time_remaining=time_remaining, current_answer=current_answer,
+                           current_match=current_match)
 
 @app.route("/result/<code>")
 def result(code):
@@ -713,6 +845,75 @@ def quiz_results(qid):
             FROM results WHERE quiz_id=%s""", (qid,))
         stats = cur.fetchone()
     return render_template("quiz_results.html", quiz=quiz, rows=rows, stats=stats)
+
+@app.route("/quiz/<int:qid>/analytics")
+def question_analytics(qid):
+    if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
+        return redirect(url_for("login"))
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("SELECT * FROM quizzes WHERE id=%s AND lecturer_id=%s",
+                    (qid, session["user_id"]))
+        quiz = cur.fetchone()
+        if not quiz:
+            flash("Quiz not found", "error")
+            return redirect(url_for("dashboard"))
+        cur.execute("SELECT * FROM questions WHERE quiz_id=%s ORDER BY id", (qid,))
+        questions = cur.fetchall()
+        cur.execute("""SELECT sa.question_id, sa.result_id, sa.chosen_answer, sa.is_correct
+            FROM student_answers sa
+            JOIN results r ON sa.result_id = r.id
+            WHERE r.quiz_id=%s""", (qid,))
+        answers = cur.fetchall()
+
+    total_attempts = len({a["result_id"] for a in answers})
+    analytics = []
+    for q in questions:
+        q_answers = [a for a in answers if a["question_id"] == q["id"]]
+        answered = len(q_answers)
+        correct = sum(1 for a in q_answers if a["is_correct"] == 1)
+        entry = {
+            "id": q["id"],
+            "question": q["question"],
+            "question_type": q.get("question_type") or "multiple_choice",
+            "answered": answered,
+            "correct": correct,
+            "incorrect": answered - correct,
+            "attempts": total_attempts,
+            "pct": round((correct * 100.0 / answered), 1) if answered else 0.0,
+            "options": [],
+            "distribution": {},
+        }
+        if entry["question_type"] == "matching":
+            lefts, rights = split_matching_options(q["options"] or "")
+            entry["lefts"] = lefts
+            entry["rights"] = rights
+            correct_pairs = parse_matching_answer(q["answer"] or "")
+            pair_stats = []
+            for l in range(1, MATCHING_PAIR_PAIRS + 1):
+                target_right = next((r for (ll, r) in correct_pairs if ll == l), None)
+                hit = 0
+                for a in q_answers:
+                    chosen_pairs = parse_matching_answer(a["chosen_answer"] or "")
+                    if (l, target_right) in chosen_pairs:
+                        hit += 1
+                pair_stats.append({
+                    "left": lefts[l - 1] if l - 1 < len(lefts) else str(l),
+                    "correct_right": rights[target_right - 1] if target_right and target_right - 1 < len(rights) else "",
+                    "correct": hit,
+                })
+            entry["pair_stats"] = pair_stats
+        else:
+            opts = (q["options"] or "").split("|") if q["options"] else []
+            dist = {o: 0 for o in opts}
+            for a in q_answers:
+                dist[a["chosen_answer"]] = dist.get(a["chosen_answer"], 0) + 1
+            entry["options"] = opts
+            entry["distribution"] = dist
+        analytics.append(entry)
+
+    return render_template("analytics.html", quiz=quiz, analytics=analytics,
+                           total_attempts=total_attempts)
 
 @app.route("/quiz/<int:qid>/questions")
 def view_questions(qid):
