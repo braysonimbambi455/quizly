@@ -272,9 +272,11 @@ h1, h2, h3, h4 { line-height: 1.25; }
 }
 .stat-card .stat-icon {
   width: 52px; height: 52px; border-radius: 12px;
-  background: linear-gradient(135deg, var(--color-primary), #14b8a6);
+  background: var(--color-primary);
   display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px;
+  transition: background 0.2s;
 }
+.stat-card .stat-icon:hover { background: var(--color-primary-hover); }
 .stat-card .stat-value { font-size: 28px; font-weight: 700; color: var(--color-primary); line-height: 1.2; }
 .stat-card .stat-label {
   font-size: 13px; color: var(--color-text-light); text-transform: uppercase;
