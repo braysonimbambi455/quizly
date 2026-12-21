@@ -35,6 +35,10 @@
       <small>Leave empty for no end date.</small>
     </div>
 
+    <div class="btn-row" style="margin-bottom: 8px;">
+      <a href="{{ url_for('paste_questions') }}" class="btn-primary"><i class="fa-solid fa-clipboard-paste"></i> Paste questions</a>
+    </div>
+
     <div id="qs"></div>
 
     <div class="btn-row">
@@ -56,11 +60,11 @@ let i = 0;
 
 function mcFields(idx) {
   return `
-    <div class="options-grid">
+    <div class="options-grid" id="opts-grid-${idx}">
       <div class="form-field"><label for="q${idx}_o0">Option 1</label><input id="q${idx}_o0" name="q${idx}_o0" placeholder="Option 1" required></div>
       <div class="form-field"><label for="q${idx}_o1">Option 2</label><input id="q${idx}_o1" name="q${idx}_o1" placeholder="Option 2" required></div>
-      <div class="form-field"><label for="q${idx}_o2">Option 3</label><input id="q${idx}_o2" name="q${idx}_o2" placeholder="Option 3" required></div>
-      <div class="form-field"><label for="q${idx}_o3">Option 4</label><input id="q${idx}_o3" name="q${idx}_o3" placeholder="Option 4" required></div>
+      <div class="form-field"><label for="q${idx}_o2">Option 3</label><input id="q${idx}_o2" name="q${idx}_o2" placeholder="Option 3"></div>
+      <div class="form-field"><label for="q${idx}_o3">Option 4</label><input id="q${idx}_o3" name="q${idx}_o3" placeholder="Option 4"></div>
     </div>
     <div class="form-field"><label for="q${idx}_ans">Correct answer</label><select id="q${idx}_ans" name="q${idx}_ans" required><option value="">Select correct answer</option></select></div>`;
 }
@@ -145,10 +149,11 @@ function syncAnswerSelect(idx) {
   if (!card) return;
   const sel = card.querySelector(`select[name="q${idx}_ans"]`);
   if (!sel) return;
-  const opts = [0,1,2,3].map(j => card.querySelector(`input[name="q${idx}_o${j}"]`).value);
+  const opts = [0,1,2,3].map(j => card.querySelector(`input[name="q${idx}_o${j}"]`).value).filter(v => v !== "");
   const current = sel.value;
-  sel.innerHTML = opts.map((v, j) => `<option value="${v}">Option ${j + 1}${v ? ' — ' + v : ''}</option>`).join('');
-  if (current) sel.value = current;
+  sel.innerHTML = `<option value="">Select correct answer</option>` + opts.map((v, j) => `<option value="${v}">Option ${j + 1} — ${v}</option>`).join('');
+  if (current && opts.includes(current)) sel.value = current;
+  else sel.value = "";
 }
 
 function onTypeChange(idx, type) {
@@ -171,22 +176,71 @@ function onTypeChange(idx, type) {
   }
 }
 
+function buildCard(idx, type) {
+  type = type || "multiple_choice";
+  const wrapper = document.createElement('div');
+  wrapper.id = `qcard-${idx}`;
+  wrapper.innerHTML = cardHTML(idx, type);
+  document.getElementById('qs').appendChild(wrapper);
+  const card = wrapper.firstElementChild;
+  if (!card) return null;
+  if (type === "multiple_choice") {
+    for (let j = 0; j < 4; j++) {
+      const inp = card.querySelector(`input[name="q${idx}_o${j}"]`);
+      if (inp) inp.addEventListener('input', () => syncAnswerSelect(idx));
+    }
+    syncAnswerSelect(idx);
+  }
+  return card;
+}
+
 function addQ() {
   const idx = i;
   i++;
-  const wrapper = document.createElement('div');
-  wrapper.id = `qcard-${idx}`;
-  wrapper.innerHTML = cardHTML(idx, "multiple_choice");
-  document.getElementById('qs').appendChild(wrapper);
-  const card = wrapper.firstElementChild;
-  for (let j = 0; j < 4; j++) {
-    const inp = card.querySelector(`input[name="q${idx}_o${j}"]`);
-    if (inp) inp.addEventListener('input', () => syncAnswerSelect(idx));
-  }
-  syncAnswerSelect(idx);
+  const card = buildCard(idx, "multiple_choice");
+  if (!card) i--;
 }
 
-addQ();
+function fillParsedCard(card, idx, q) {
+  if (!card || !q) return;
+  const qInput = card.querySelector(`input[name="q${idx}"]`);
+  if (qInput) qInput.value = q.question || "";
+
+  if (q.type === "true_false") {
+    const sel = card.querySelector(`select[name="q${idx}_ans"]`);
+    if (sel) sel.value = q.answer || "True";
+  } else if (q.type === "short_answer") {
+    const inp = card.querySelector(`input[name="q${idx}_ans"]`);
+    if (inp) inp.value = q.answer || "";
+  } else {
+    const opts = Array.isArray(q.options) ? q.options : [];
+    for (let j = 0; j < 4; j++) {
+      const inp = card.querySelector(`input[name="q${idx}_o${j}"]`);
+      if (inp) inp.value = opts[j] || "";
+    }
+    syncAnswerSelect(idx);
+    if (q.answerIdx >= 0 && opts[q.answerIdx]) {
+      const sel = card.querySelector(`select[name="q${idx}_ans"]`);
+      if (sel) sel.value = opts[q.answerIdx];
+    }
+  }
+}
+
+// Build preloaded (pasted) questions as cards, otherwise start with one empty card.
+const PRELOADED = Array.isArray({{ preloaded|tojson if preloaded else '[]' }}) ? {{ preloaded|tojson if preloaded else '[]' }} : [];
+if (PRELOADED.length) {
+  PRELOADED.forEach(q => {
+    if (!q || !q.type || !q.question) return;
+    const idx = i;
+    const card = buildCard(idx, q.type);
+    if (card) {
+      fillParsedCard(card, idx, q);
+      i++;
+    }
+  });
+} else {
+  addQ();
+}
 </script>
 
 <style>

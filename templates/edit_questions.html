@@ -60,7 +60,7 @@
                 {% for n in range(4) %}
                 <div class="form-field">
                   <label for="q{{ qi }}_o{{ n }}">Option {{ n + 1 }}</label>
-                  <input id="q{{ qi }}_o{{ n }}" name="q{{ qi }}_o{{ n }}" value="{{ opts[n] if n < opts|length else '' }}" {% if attempt_count > 0 %}readonly{% endif %} required>
+                  <input id="q{{ qi }}_o{{ n }}" name="q{{ qi }}_o{{ n }}" value="{{ opts[n] if n < opts|length else '' }}" {% if attempt_count > 0 %}readonly{% endif %} {% if n < 2 %}required{% endif %}>
                 </div>
                 {% endfor %}
               </div>
@@ -142,8 +142,8 @@
       <div class="options-grid">
         <div class="form-field"><label for="q${idx}_o0">Option 1</label><input id="q${idx}_o0" name="q${idx}_o0" placeholder="Option 1" required></div>
         <div class="form-field"><label for="q${idx}_o1">Option 2</label><input id="q${idx}_o1" name="q${idx}_o1" placeholder="Option 2" required></div>
-        <div class="form-field"><label for="q${idx}_o2">Option 3</label><input id="q${idx}_o2" name="q${idx}_o2" placeholder="Option 3" required></div>
-        <div class="form-field"><label for="q${idx}_o3">Option 4</label><input id="q${idx}_o3" name="q${idx}_o3" placeholder="Option 4" required></div>
+        <div class="form-field"><label for="q${idx}_o2">Option 3</label><input id="q${idx}_o2" name="q${idx}_o2" placeholder="Option 3"></div>
+        <div class="form-field"><label for="q${idx}_o3">Option 4</label><input id="q${idx}_o3" name="q${idx}_o3" placeholder="Option 4"></div>
       </div>
       <div class="form-field"><label for="q${idx}_ans">Correct answer</label><select id="q${idx}_ans" name="q${idx}_ans" required><option value="">Select correct answer</option></select></div>`;
   }

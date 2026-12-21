@@ -129,9 +129,10 @@ def parse_questions_from_form(form):
                 errors.append(f"Question {i+1}: must be 5-500 characters")
             elif qtype == "multiple_choice":
                 opts = [sanitize_input(form.get(f"q{i}_o{j}", "")) for j in range(4)]
+                opts = [o for o in opts if o]
                 ans = sanitize_input(form.get(f"q{i}_ans", ""))
-                if not all(validate_option(o) for o in opts):
-                    errors.append(f"Question {i+1}: each option must be 1-200 characters")
+                if not (2 <= len(opts) <= 4) or not all(validate_option(o) for o in opts):
+                    errors.append(f"Question {i+1}: provide 2-4 options, each 1-200 characters")
                 elif ans not in opts:
                     errors.append(f"Question {i+1}: answer must match one of the options")
                 else:
@@ -494,6 +495,84 @@ def dashboard():
                            certificates_earned=certificates_earned,
                            recent_results=recent_results)
 
+def parse_pasted_questions(text):
+    """Parse pasted question text into a list of cards shaped for the create form."""
+    questions = []
+    blocks = re.split(r"\n\s*\n", (text or "").replace("\r", ""))
+    for raw in blocks:
+        raw = raw.strip()
+        if not raw:
+            continue
+        lines = [l.strip() for l in raw.split("\n") if l.strip()]
+        if not lines:
+            continue
+        answer_line = None
+        body = []
+        for line in lines:
+            m = re.match(r"^(?:answer|correct|ans)\s*[:\-]\s*(.+)$", line, re.IGNORECASE)
+            if m and answer_line is None:
+                answer_line = m.group(1).strip()
+            else:
+                body.append(line)
+        if not body:
+            continue
+        question_text = re.sub(r"^\s*\d+[.)]\s*", "", body[0]).strip()
+        # Skip reasoning/explanation lines that aren't actual questions
+        if re.match(r"^(reasoning|explanation|answer|note):", question_text, re.IGNORECASE):
+            continue
+        option_lines = body[1:]
+        # True/False
+        if option_lines == [] and answer_line and re.match(r"^(true|false)$", answer_line, re.IGNORECASE):
+            questions.append({
+                "type": "true_false",
+                "question": question_text,
+                "answer": answer_line[:1].upper() + answer_line[1:].lower(),
+            })
+            continue
+        # Short answer (no options)
+        if option_lines == []:
+            questions.append({
+                "type": "short_answer",
+                "question": question_text,
+                "answer": answer_line or "",
+            })
+            continue
+        # Multiple choice
+        opts = []
+        for line in option_lines:
+            m = re.match(r"^\s*[A-Da-d][.)]\s*(.+)$", line)
+            if m:
+                opts.append(m.group(1).strip())
+            else:
+                opts.append(line)
+        opts = opts[:4]
+        if len(opts) < 2:
+            questions.append({
+                "type": "short_answer",
+                "question": question_text,
+                "answer": opts[0] if opts else "",
+            })
+            continue
+        answer_idx = -1
+        if answer_line:
+            am = re.match(r"^\s*([A-Da-d])\s*$", answer_line)
+            if am:
+                answer_idx = ord(am.group(1).upper()) - 65
+            else:
+                low = answer_line.lower()
+                for k, o in enumerate(opts):
+                    if o and o.lower() == low:
+                        answer_idx = k
+                        break
+        questions.append({
+            "type": "multiple_choice",
+            "question": question_text,
+            "options": opts,
+            "answerIdx": answer_idx,
+        })
+    return questions
+
+
 @app.route("/quiz/create", methods=["GET", "POST"])
 def create_quiz():
     if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
@@ -531,8 +610,27 @@ def create_quiz():
                     (qid, q["qtext"], q["options"], q["answer"], q.get("question_type", "multiple_choice")))
             c.commit()
         flash(f"Quiz created. Share code: {code}", "success")
+        session.pop("pasted_questions", None)
         return redirect(url_for("dashboard"))
-    return render_template("create_quiz.html")
+    preloaded = session.get("pasted_questions")
+    if preloaded:
+        flash(f"{len(preloaded)} pasted question(s) loaded. Review each answer, then save.", "info")
+    return render_template("create_quiz.html", preloaded=preloaded)
+
+@app.route("/quiz/create/paste", methods=["GET", "POST"])
+def paste_questions():
+    if "user_id" not in session or session["role"] not in EDUCATOR_ROLES:
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        text = request.form.get("paste_text", "")
+        parsed = parse_pasted_questions(text)
+        if not parsed:
+            flash("Could not parse any questions. Please check the format (one question per block, separate with a blank line).", "error")
+            return render_template("paste_questions.html", paste_text=text)
+        session["pasted_questions"] = parsed
+        session.modified = True
+        return redirect(url_for("create_quiz"))
+    return render_template("paste_questions.html")
 
 @app.route("/quiz/<int:qid>/edit", methods=["GET", "POST"])
 def edit_quiz(qid):

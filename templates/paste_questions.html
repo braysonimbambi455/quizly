@@ -1,0 +1,47 @@
+{% extends "base.html" %}{% block content %}
+
+<div class="card" style="max-width: 760px; margin: 32px auto;">
+  <div class="page-header-row">
+    <div>
+      <span class="section-label">Paste questions</span>
+      <h2 class="section-title" style="margin-bottom: 0;">Paste Questions</h2>
+      <p class="section-sub" style="margin: 4px 0 0;">Paste your questions below; they’ll be converted into quiz cards for review before saving.</p>
+    </div>
+    <a href="{{ url_for('create_quiz') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back to create quiz</a>
+  </div>
+
+  <form method="post" class="quiz-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-field">
+      <label for="paste_text">Paste questions (one question per block)</label>
+      <textarea id="paste_text" name="paste_text" rows="10" placeholder="Example:&#10;What is the capital of France?&#10;A) London&#10;B) Paris&#10;C) Berlin&#10;D) Madrid&#10;Answer: B&#10;&#10;The sky is blue.&#10;Answer: True&#10;&#10;Name a primary color&#10;Answer: Red" style="width: 100%; padding: 12px; border: 1px solid var(--color-border-input); border-radius: 12px; font-family: inherit; font-size: 0.95rem; resize: vertical;" required>{{ paste_text or '' }}</textarea>
+    </div>
+
+    <div class="help-box" style="margin-bottom: 16px;">
+      <strong>Format:</strong>
+      <ul style="margin: 6px 0 0; padding-left: 20px; color: var(--color-text-base); font-size: 0.9rem;">
+        <li>Separate each question with a blank line.</li>
+        <li>For multiple choice, list options as <code>A) ...</code> <code>B) ...</code> etc., then add <code>Answer: B</code> (letter or exact option text) to pre-select the correct answer.</li>
+        <li>For true/false, write the statement and add <code>Answer: True</code> or <code>Answer: False</code>.</li>
+        <li>For short answer, write the question then <code>Answer: &lt;answer&gt;</code>.</li>
+        <li>If no answer is given for multiple choice, the first option is pre-selected — please review each card before saving.</li>
+      </ul>
+    </div>
+
+    <div class="btn-row">
+      <button type="submit" class="btn-primary"><i class="fa-solid fa-clipboard-paste"></i> Paste &amp; Add Questions</button>
+      <a href="{{ url_for('create_quiz') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back to create quiz</a>
+    </div>
+  </form>
+</div>
+
+<style>
+  .page-header-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .quiz-form { display: flex; flex-direction: column; gap: 16px; }
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .help-box { margin-bottom: 16px; padding: 12px 16px; background: var(--color-bg-form); border: 1px solid var(--color-border-light); border-radius: 12px; color: var(--color-text-base); }
+  .help-box code { background: var(--color-bg-white); padding: 2px 6px; border-radius: 6px; font-size: 0.9rem; color: var(--color-primary); }
+</style>
+
+{% endblock %}
