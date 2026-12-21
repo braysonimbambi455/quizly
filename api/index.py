@@ -247,6 +247,15 @@ def init_db():
             user_id INTEGER NOT NULL REFERENCES users(id),
             expires TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS quiz_progress (
+            id SERIAL PRIMARY KEY,
+            quiz_id INTEGER NOT NULL REFERENCES quizzes(id),
+            student_id INTEGER NOT NULL REFERENCES users(id),
+            question_id INTEGER NOT NULL REFERENCES questions(id),
+            chosen_answer TEXT,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(quiz_id, student_id, question_id)
+        );
         """)
         cur.execute("ALTER TABLE questions ADD COLUMN IF NOT EXISTS question_type TEXT NOT NULL DEFAULT 'multiple_choice'")
         c.commit()
@@ -274,6 +283,9 @@ def finish_quiz(quiz, qs, answers, user_id):
                 "INSERT INTO student_answers(result_id,question_id,chosen_answer,is_correct) "
                 "VALUES (%s,%s,%s,%s)", (result_id, q["id"], chosen, is_correct))
         cur.execute("UPDATE results SET score=%s WHERE id=%s", (score, result_id))
+        # Clean up progress table since answers are now permanent in student_answers
+        cur.execute("DELETE FROM quiz_progress WHERE quiz_id=%s AND student_id=%s",
+                    (quiz["id"], user_id))
         c.commit()
     quiz_id = quiz["id"]
     session.pop(f"quiz_start_{quiz_id}", None)
@@ -802,11 +814,23 @@ def take_quiz(code):
         cur.execute("SELECT * FROM questions WHERE quiz_id=%s ORDER BY id", (quiz["id"],))
         qs = cur.fetchall()
 
+        # Load saved progress from database so answers survive browser close
+        cur.execute("SELECT question_id, chosen_answer FROM quiz_progress WHERE quiz_id=%s AND student_id=%s",
+                    (quiz["id"], session["user_id"]))
+        progress_rows = cur.fetchall()
+        progress_map = {str(row["question_id"]): row["chosen_answer"] for row in progress_rows}
+
     quiz_id = quiz["id"]
     answers_key = f"quiz_answers_{quiz_id}"
 
     if answers_key not in session:
         session[answers_key] = {}
+
+    # Populate session from saved progress if session is empty (browser was closed)
+    if not session.get(answers_key) and progress_map:
+        for qid_str, ans in progress_map.items():
+            session[answers_key][qid_str] = ans
+        session.modified = True
 
     time_limit = quiz["time_limit"] if quiz["time_limit"] else 0
     start_time_str = session.get(f"quiz_start_{quiz_id}")
@@ -848,10 +872,11 @@ def take_quiz(code):
         chosen = request.form.get("answer")
 
         if action == "exit":
+            # Keep progress in DB so student can resume; just clear session
             session.pop(f"quiz_start_{quiz_id}", None)
             session.pop(answers_key, None)
             session.modified = True
-            flash("Quiz exited. Your progress was not saved.", "info")
+            flash("Quiz exited. Your answers are saved and you can resume later.", "info")
             return redirect(url_for("dashboard"))
 
         qtype = current_q.get("question_type") or "multiple_choice"
@@ -870,6 +895,18 @@ def take_quiz(code):
         if chosen:
             session[answers_key][str(current_q["id"])] = chosen
             session.modified = True
+
+        # Persist answer server-side so it survives browser close / session loss
+        with db() as pc:
+            pcur = pc.cursor()
+            pcur.execute("""
+                INSERT INTO quiz_progress (quiz_id, student_id, question_id, chosen_answer)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (quiz_id, student_id, question_id)
+                DO UPDATE SET chosen_answer = EXCLUDED.chosen_answer,
+                              updated_at = CURRENT_TIMESTAMP
+            """, (quiz_id, session["user_id"], current_q["id"], chosen))
+            pc.commit()
 
         if action == "prev" and q_index > 0:
             return redirect(url_for("take_quiz", code=code) + f"?q={q_index - 1}")
