@@ -1,17 +1,19 @@
 {% extends "base.html" %}{% block content %}
-<div class="result-container">
+
+<div class="card" style="max-width: 720px; margin: 24px auto;">
   <div class="result-header">
-    <h2>{{ quiz.title }}</h2>
-    <span class="quiz-code">Code: {{ code }}</span>
+    <div>
+      <span class="section-label">Result</span>
+      <h2 class="section-title" style="margin-bottom: 4px;">{{ quiz.title }}</h2>
+    </div>
+    <a href="{{ url_for('dashboard') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
   </div>
 
   <div class="score-display">
     <div class="score-circle">
-      <svg viewBox="0 0 120 120">
-        <circle class="bg" cx="60" cy="60" r="54"></circle>
-        <circle class="progress" cx="60" cy="60" r="54" 
-                stroke-dasharray="{{ circumference }}" 
-                stroke-dashoffset="{{ circumference - (result.score * 1.0 / result.total) * circumference }}"></circle>
+      <svg viewBox="0 0 120 120" style="width:100%; height:100%; transform: rotate(-90deg);">
+        <circle cx="60" cy="60" r="54" style="fill:none; stroke-width:8; stroke:#e8e8ee;"></circle>
+        <circle cx="60" cy="60" r="54" style="fill:none; stroke:var(--color-primary); stroke-width:8; stroke-linecap:round; stroke-dasharray="{{ circumference }}; stroke-dashoffset:{{ circumference - (result.score * 1.0 / result.total) * circumference }}; transition: stroke-dashoffset 1s ease;"></circle>
       </svg>
       <div class="score-text">
         <span class="score-value">{{ result.score }} / {{ result.total }}</span>
@@ -21,15 +23,15 @@
     <div class="score-message">
       {% set pct = (result.score*1.0/result.total)*100 %}
       {% if pct == 100 %}
-        <div class="message perfect"><i class="fa-solid fa-trophy"></i> Perfect Score! 🎉</div>
+        <div class="message-perfect"><i class="fa-solid fa-trophy"></i> Perfect Score!</div>
       {% elif pct >= 80 %}
-        <div class="message excellent"><i class="fa-solid fa-medal"></i> Excellent Work!</div>
+        <div class="message-excellent"><i class="fa-solid fa-medal"></i> Excellent Work!</div>
       {% elif pct >= 60 %}
-        <div class="message good"><i class="fa-solid fa-thumbs-up"></i> Good Job!</div>
+        <div class="message-good"><i class="fa-solid fa-thumbs-up"></i> Good Job!</div>
       {% elif pct >= 40 %}
-        <div class="message fair"><i class="fa-solid fa-seedling"></i> Keep Practicing!</div>
+        <div class="message-fair"><i class="fa-solid fa-seedling"></i> Keep Practicing!</div>
       {% else %}
-        <div class="message needs-work"><i class="fa-solid fa-book"></i> Review & Retry</div>
+        <div class="message-needs-work"><i class="fa-solid fa-book"></i> Review & Retry</div>
       {% endif %}
     </div>
   </div>
@@ -37,21 +39,21 @@
   <div class="result-details">
     <div class="detail-card">
       <div class="detail-icon"><i class="fa-solid fa-user"></i></div>
-      <div class="detail-info">
+      <div>
         <span class="detail-label">Student</span>
         <span class="detail-value">{{ username }}</span>
       </div>
     </div>
     <div class="detail-card">
       <div class="detail-icon"><i class="fa-solid fa-calendar"></i></div>
-      <div class="detail-info">
+      <div>
         <span class="detail-label">Completed</span>
         <span class="detail-value">{{ result.taken_at }}</span>
       </div>
     </div>
     <div class="detail-card">
       <div class="detail-icon"><i class="fa-solid fa-graduation-cap"></i></div>
-      <div class="detail-info">
+      <div>
         <span class="detail-label">Quiz</span>
         <span class="detail-value">{{ quiz.title }}</span>
       </div>
@@ -59,7 +61,7 @@
   </div>
 
   <div class="certificate-section">
-    <h3><i class="fa-solid fa-certificate"></i> Certificate of Achievement</h3>
+    <h3 class="section-title-sm"><i class="fa-solid fa-certificate"></i> Certificate of Achievement</h3>
     <div class="certificate-preview">
       <div class="cert-header">
         <i class="fa-solid fa-award"></i>
@@ -75,27 +77,25 @@
         <span>Code: {{ code }}</span>
       </div>
     </div>
-  <div class="cert-actions">
-    <button onclick="window.print()" class="btn-print"><i class="fa-solid fa-print"></i> Print</button>
-    <a href="{{ url_for('certificate_pdf', code=code) }}"><button class="btn-download"><i class="fa-solid fa-download"></i> Download PDF</button></a>
-  </div>
+    <div class="cert-actions">
+      <button onclick="window.print()" class="btn-print"><i class="fa-solid fa-print"></i> Print</button>
+      <a href="{{ url_for('certificate_pdf', code=code) }}" class="btn-download"><i class="fa-solid fa-download"></i> Download PDF</a>
+    </div>
   </div>
 
   {% if questions %}
   <div class="review-section">
-    <h3><i class="fa-solid fa-clipboard-check"></i> Question Review</h3>
+    <h3 class="section-title-sm"><i class="fa-solid fa-clipboard-check"></i> Question Review</h3>
     {% for q in questions %}
-    <div class="review-card {% if q.is_correct == 1 %}correct{% else %}incorrect{% endif %}">
-      <div class="review-question">
-        <strong>Q{{ loop.index }}:</strong> {{ q.question }}
-      </div>
+    <div class="review-card">
+      <div class="review-question"><strong>Q{{ loop.index }}:</strong> {{ q.question }}</div>
       <div class="review-options">
         {% set opts = q.options.split('|') %}
         {% for opt in opts %}
-        <div class="review-option {% if opt == q.answer %}correct-answer{% endif %} {% if opt == q.chosen_answer and q.chosen_answer != q.answer %}chosen-wrong{% endif %} {% if opt == q.chosen_answer and q.chosen_answer == q.answer %}chosen-correct{% endif %}">
+        <div class="review-option" style="{% if opt == q.chosen_answer and q.chosen_answer != q.answer %}background:#fdeaea;border:2px solid #fecaca;color:#b91c1c;{% elif opt == q.chosen_answer and q.chosen_answer == q.answer %}background:#dcfce7;border:2px solid #28a745;color:#166534;{% elif opt == q.answer %}background:#dcfce7;border:2px solid #bbf7d0;color:#166534;{% endif %}">
           {{ opt }}
-          {% if opt == q.answer %}<i class="fa-solid fa-check text-success"></i>{% endif %}
-          {% if opt == q.chosen_answer and q.chosen_answer != q.answer %}<i class="fa-solid fa-xmark text-danger"></i>{% endif %}
+          {% if opt == q.answer %}<i class="fa-solid fa-check"></i>{% endif %}
+          {% if opt == q.chosen_answer and q.chosen_answer != q.answer %}<i class="fa-solid fa-xmark"></i>{% endif %}
         </div>
         {% endfor %}
       </div>
@@ -109,4 +109,37 @@
 
   <a href="{{ url_for('dashboard') }}" class="btn-back"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
 </div>
+
+<style>
+  .result-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .message-perfect, .message-excellent, .message-good, .message-fair, .message-needs-work {
+    padding: 16px 20px; border-radius: 12px; font-weight: 500; display: flex; align-items: center; gap: 10px;
+  }
+  .message-perfect { background: #dcfce7; color: #166534; }
+  .message-excellent { background: #ccfbf1; color: #0f766e; }
+  .message-good { background: #fef3c7; color: #b86b00; }
+  .message-fair { background: #fce4ec; color: #ad1457; }
+  .message-needs-work { background: #fdeaea; color: #c62828; }
+  .section-title-sm { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--color-text-dark); margin: 0 0 20px; display: flex; align-items: center; gap: 10px; }
+  .section-title-sm i { color: var(--color-primary); }
+  .certificate-section { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--color-border-light); }
+  .certificate-preview { background: #fff; border: 2px solid var(--color-border-light); border-radius: 16px; padding: 40px; margin: 24px 0; }
+  .cert-header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; }
+  .cert-header i { font-size: 32px; color: var(--color-primary); }
+  .cert-header h4 { margin: 0; color: var(--color-text-dark); }
+  .cert-text { margin: 8px 0; color: var(--color-text-muted); }
+  .cert-name { margin: 12px 0; color: var(--color-text-dark); font-family: 'Georgia', serif; }
+  .cert-quiz { margin: 12px 0; color: var(--color-primary); }
+  .cert-footer { display: flex; justify-content: space-between; margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--color-border-light); color: var(--color-text-light); font-size: 13px; }
+  .cert-actions { display: flex; justify-content: center; gap: 16px; margin-top: 16px; }
+  .review-section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--color-border-light); }
+  .review-card { background: #fff; border: 1px solid var(--color-border-light); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .review-question { font-size: 15px; color: var(--color-text-dark); margin-bottom: 16px; }
+  .review-option { padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; gap: 10px; }
+  .review-option.no-answer { background: #fef3c7; border: 2px dashed #fcd34d; color: #b86b00; justify-content: center; }
+  .cert-actions .btn-print, .cert-actions .btn-download { border-radius: 60px; }
+  .btn-back { display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; background: var(--color-bg-form); color: var(--color-text-base); border-radius: 16px; text-decoration: none; margin-top: 24px; }
+  .btn-back:hover { background: var(--color-primary); color: #fff; text-decoration: none; }
+</style>
+
 {% endblock %}

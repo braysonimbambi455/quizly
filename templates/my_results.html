@@ -1,16 +1,18 @@
 {% extends "base.html" %}{% block content %}
+
 <div class="results-header">
-  <h2>My Quiz History</h2>
-  <a href="{{ url_for('dashboard') }}" class="btn-back"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+  <span class="section-label">My History</span>
+  <h2 class="section-title" style="margin-bottom: 0;">My Quiz History</h2>
+  <a href="{{ url_for('dashboard') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
 </div>
 
 {% if rows %}
-<div class="table-container">
+<div class="table-container" style="background: #fff; border: 1px solid var(--color-border-light); border-radius: 14px; overflow: hidden;">
   <table class="results-table">
     <thead>
       <tr>
         <th>#</th>
-        <th>CAT Title</th>
+        <th>Quiz Title</th>
         <th>Quiz Code</th>
         <th>Marks Obtained</th>
         <th>Total Marks</th>
@@ -23,20 +25,16 @@
       {% for r in rows %}
       <tr>
         <td>{{ loop.index }}</td>
-        <td>{{ r.title }}</td>
+        <td style="font-weight: 600; color: var(--color-text-dark);">{{ r.title }}</td>
         <td><code>{{ r.code }}</code></td>
-        <td class="score-cell">{{ r.score }}</td>
+        <td class="score-cell" style="font-weight: 600; color: var(--color-primary);">{{ r.score }}</td>
         <td>{{ r.total }}</td>
-        <td class="percentage-cell">{{ "%.1f"|format((r.score*1.0/r.total)*100) }}%</td>
+        <td class="percentage-cell" style="font-weight: 600; color: var(--color-primary);">{{ "%.1f"|format((r.score*1.0/r.total)*100) }}%</td>
         <td>{{ r.taken_at }}</td>
         <td>
           <div class="cert-actions-cell">
-            <a href="{{ url_for('certificate_preview', code=r.code) }}" class="btn-preview" title="View Certificate">
-              <i class="fa-solid fa-eye"></i> Preview
-            </a>
-            <a href="{{ url_for('certificate_pdf', code=r.code) }}" class="btn-cert" title="Download Certificate">
-              <i class="fa-solid fa-download"></i> PDF
-            </a>
+            <a href="{{ url_for('certificate_preview', code=r.code) }}" class="btn-preview" title="View Certificate"><i class="fa-solid fa-eye"></i> Preview</a>
+            <a href="{{ url_for('certificate_pdf', code=r.code) }}" class="btn-cert" title="Download Certificate"><i class="fa-solid fa-download"></i> PDF</a>
           </div>
         </td>
       </tr>
@@ -50,4 +48,12 @@
   <p>No quizzes taken yet.</p>
 </div>
 {% endif %}
+
+<style>
+  .results-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .cert-actions-cell { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-preview { display:inline-flex; align-items:center; gap: 4px; padding: 6px 12px; background: linear-gradient(135deg, #14b8a6, var(--color-primary)); color: #fff; border-radius: 8px; font-size: 11px; text-decoration: none; font-weight: 500; white-space: nowrap; }
+  .btn-preview:hover { color: #fff; text-decoration: none; }
+</style>
+
 {% endblock %}

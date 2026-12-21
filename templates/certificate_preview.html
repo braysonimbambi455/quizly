@@ -1,30 +1,29 @@
 {% extends "base.html" %}{% block content %}
-<div class="cert-preview-container">
+
+<div class="cert-preview-container" style="text-align: center;">
   <div class="cert-preview-header">
-    <h2>Certificate Preview</h2>
+    <span class="section-label">Certificate</span>
+    <h2 class="section-title" style="margin-bottom: 0;">Certificate Preview</h2>
     <span class="quiz-code">Code: {{ quiz.code }}</span>
   </div>
 
   <div class="certificate-card">
-    <!-- Top accent bar -->
     <div class="cert-top-bar"></div>
-    
     <div class="cert-content">
       <div class="cert-title">Certificate of Achievement</div>
-      
-      <!-- Custom Badge Image -->
+
       <div class="golden-badge">
         <img src="{{ url_for('static', filename='badge.jpg') }}" alt="Achievement Badge" class="badge-img">
         <div class="badge-grade">GRADE: {{ grade }}</div>
         <div class="badge-percent">{{ "%.0f"|format(percentage) }}%</div>
       </div>
-      
+
       <div class="cert-congrats">Congratulations!</div>
       <div class="cert-name">{{ username }}</div>
       <div class="cert-score">You scored <strong>{{ result.score }}/{{ result.total }}</strong> ({{ "%.0f"|format(percentage) }}%)</div>
       <div class="cert-in">in</div>
       <div class="cert-quiz">{{ quiz.title }}</div>
-      
+
       <div class="cert-footer">
         <span>Completed: {{ result.taken_at }}</span>
         <span>Quiz Code: {{ quiz.code }}</span>
@@ -33,12 +32,33 @@
   </div>
 
   <div class="preview-actions">
-    <a href="{{ url_for('certificate_pdf', code=quiz.code) }}" class="btn-download-preview">
-      <i class="fa-solid fa-download"></i> Download PDF
-    </a>
-    <a href="{{ url_for('my_results') }}" class="btn-back-preview">
-      <i class="fa-solid fa-arrow-left"></i> Back to Results
-    </a>
+    <a href="{{ url_for('certificate_pdf', code=quiz.code) }}" class="btn-download-preview"><i class="fa-solid fa-download"></i> Download PDF</a>
+    <a href="{{ url_for('my_results') }}" class="btn-back-preview"><i class="fa-solid fa-arrow-left"></i> Back to Results</a>
   </div>
 </div>
+
+<style>
+  .cert-preview-container { padding: 24px 0; }
+  .cert-preview-header { display: flex; justify-content: center; align-items: center; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
+  .certificate-card { background: #fff; border: 2px solid var(--color-border-light); border-radius: 20px; max-width: 500px; margin: 0 auto 24px; overflow: hidden; box-shadow: var(--shadow-lg); }
+  .cert-top-bar { height: 8px; background: linear-gradient(90deg, var(--color-primary), #0f2a44); }
+  .cert-content { padding: 40px 30px; }
+  .cert-title { font-size: 24px; font-weight: 700; color: var(--color-text-dark); margin-bottom: 24px; text-transform: uppercase; letter-spacing: 1px; text-align: center; }
+  .golden-badge { margin: 0 auto 24px; text-align: center; }
+  .badge-img { width: 220px; height: 220px; object-fit: cover; border-radius: 50%; box-shadow: 0 16px 40px rgba(255, 215, 0, 0.5); border: 6px solid #FFD700; }
+  .badge-grade { font-size: 14px; font-weight: 700; color: #8B6914; margin-top: 12px; text-transform: uppercase; letter-spacing: 1px; }
+  .badge-percent { font-size: 18px; font-weight: 700; color: #B8860B; margin-top: 4px; }
+  .cert-congrats { font-size: 22px; font-weight: 700; color: var(--color-text-dark); margin: 16px 0 8px; text-align: center; }
+  .cert-name { font-size: 20px; color: var(--color-text-dark); font-family: 'Georgia', serif; margin-bottom: 12px; text-align: center; }
+  .cert-score { font-size: 16px; color: var(--color-text-muted); margin-bottom: 8px; text-align: center; }
+  .cert-in { font-size: 14px; color: var(--color-text-light); margin-bottom: 4px; text-align: center; }
+  .cert-quiz { font-size: 18px; font-weight: 600; color: var(--color-primary); margin-bottom: 24px; text-align: center; }
+  .cert-footer { display: flex; justify-content: space-between; padding-top: 20px; border-top: 1px solid var(--color-border-light); color: var(--color-text-light); font-size: 12px; }
+  .preview-actions { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+  .btn-download-preview { display: inline-flex; align-items: center; gap: 8px; padding: 12px 28px; background: linear-gradient(135deg, var(--color-primary), #0f2a44); color: #fff; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; box-shadow: var(--shadow-btn); }
+  .btn-download-preview:hover { color: #fff; text-decoration: none; }
+  .btn-back-preview { display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: #f5f5f5; color: var(--color-text-dark); border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; }
+  .btn-back-preview:hover { color: var(--color-text-dark); text-decoration: none; }
+</style>
+
 {% endblock %}

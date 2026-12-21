@@ -1,25 +1,40 @@
 {% extends "base.html" %}{% block content %}
+
 <div class="results-header">
-  <h2>{{ quiz.title }}</h2>
+  <div>
+    <span class="section-label">Quiz Results</span>
+    <h2 class="section-title" style="margin-bottom: 4px;">{{ quiz.title }}</h2>
+    <a href="{{ url_for('dashboard') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+  </div>
   <span class="quiz-code">Code: {{ quiz.code }}</span>
-  <a href="{{ url_for('dashboard') }}" class="btn-back"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
 </div>
 
+{% if quiz.available_from or quiz.available_until %}
+<div class="quiz-schedule">
+  {% if quiz.available_from %}
+  <span class="schedule-badge"><i class="fa-solid fa-calendar-day"></i> Opens: {{ quiz.available_from.strftime('%Y-%m-%d %H:%M') }}</span>
+  {% endif %}
+  {% if quiz.available_until %}
+  <span class="schedule-badge"><i class="fa-solid fa-calendar-xmark"></i> Closes: {{ quiz.available_until.strftime('%Y-%m-%d %H:%M') }}</span>
+  {% endif %}
+</div>
+{% endif %}
+
 {% if stats %}
-<div class="stats-grid">
-  <div class="stat-card">
+<div class="stats-grid" style="margin-bottom: 24px;">
+  <div class="stat-card" style="text-align: center;">
     <div class="stat-value">{{ stats.total_students or 0 }}</div>
     <div class="stat-label">Students Attempted</div>
   </div>
-  <div class="stat-card">
+  <div class="stat-card" style="text-align: center;">
     <div class="stat-value">{{ "%.1f"|format(stats.avg_percentage or 0) }}%</div>
     <div class="stat-label">Average Score</div>
   </div>
-  <div class="stat-card">
+  <div class="stat-card" style="text-align: center;">
     <div class="stat-value">{{ stats.max_score or 0 }}</div>
     <div class="stat-label">Highest Score</div>
   </div>
-  <div class="stat-card">
+  <div class="stat-card" style="text-align: center;">
     <div class="stat-value">{{ stats.min_score or 0 }}</div>
     <div class="stat-label">Lowest Score</div>
   </div>
@@ -27,7 +42,7 @@
 {% endif %}
 
 {% if rows %}
-<div class="table-container">
+<div class="table-container" style="background: #fff; border: 1px solid var(--color-border-light); border-radius: 14px; overflow: hidden;">
   <table class="results-table">
     <thead>
       <tr>
@@ -35,7 +50,7 @@
         <th>Student Name</th>
         <th>Registration Number</th>
         <th>Institution</th>
-        <th>CAT Title</th>
+        <th>Quiz Title</th>
         <th>Marks Obtained</th>
         <th>Total Marks</th>
         <th>Percentage</th>
@@ -46,13 +61,13 @@
       {% for r in rows %}
       <tr>
         <td>{{ loop.index }}</td>
-        <td>{{ r.full_name or r.username }}</td>
+        <td style="font-weight: 600; color: var(--color-text-dark);">{{ r.full_name or r.username }}</td>
         <td>{{ r.reg_number or '-' }}</td>
         <td>{{ r.institution or '-' }}</td>
         <td>{{ quiz.title }}</td>
-        <td class="score-cell">{{ r.score }}</td>
+        <td class="score-cell" style="font-weight: 600; color: var(--color-primary);">{{ r.score }}</td>
         <td>{{ r.total }}</td>
-        <td class="percentage-cell">{{ "%.1f"|format((r.score*1.0/r.total)*100) }}%</td>
+        <td class="percentage-cell" style="font-weight: 600; color: var(--color-primary);">{{ "%.1f"|format((r.score*1.0/r.total)*100) }}%</td>
         <td>{{ r.taken_at }}</td>
       </tr>
       {% endfor %}
@@ -65,4 +80,5 @@
   <p>No students have attempted this quiz yet.</p>
 </div>
 {% endif %}
+
 {% endblock %}

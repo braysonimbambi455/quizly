@@ -192,6 +192,10 @@ def index():
 def about():
     return render_template("about.html")
 
+@app.route("/privacy")
+def privacy():
+    return render_template("privacy.html")
+
 @app.route("/contact", methods=["GET", "POST"])
 def contact():
     if request.method == "POST":
@@ -939,7 +943,7 @@ def profile():
     with db() as c:
         cur = c.cursor()
         cur.execute("SELECT * FROM users WHERE id=%s", (session["user_id"],))
-        user = cur.fetchone()
+        user = cur. fetchone()
     return render_template("profile.html", user=user)
 
 if __name__ == "__main__":

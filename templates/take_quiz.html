@@ -1,56 +1,74 @@
 {% extends "base.html" %}{% block content %}
-<div class="quiz-header-bar">
-  <h2>{{ quiz.title }}</h2>
-  <span class="quiz-progress">Question {{ q_index + 1 }} of {{ total }}</span>
+
+<div class="card" style="max-width: 720px; margin: 24px auto;">
+  <div class="quiz-header-bar">
+    <div>
+      <span class="section-label">Take quiz</span>
+      <h2 class="section-title" style="margin-bottom: 4px;">{{ quiz.title }}</h2>
+      <span class="quiz-progress">Question {{ q_index + 1 }} of {{ total }}</span>
+    </div>
+    {% if time_limit > 0 %}
+    <div class="quiz-timer" id="quiz-timer">
+      <i class="fa-solid fa-clock"></i>
+      <span id="timer-display">{{ "%02d:%02d"|format(time_remaining//60, time_remaining%60) }}</span>
+    </div>
+    {% endif %}
+  </div>
+
   {% if time_limit > 0 %}
-  <div class="quiz-timer" id="quiz-timer" data-remaining="{{ time_remaining }}">
-    <i class="fa-solid fa-clock"></i>
-    <span id="timer-display">{{ "%02d:%02d"|format(time_remaining//60, time_remaining%60) }}</span>
+  <div class="quiz-time-limit">
+    <i class="fa-solid fa-clock"></i> Time limit: {{ time_limit }} minutes
   </div>
   {% endif %}
+
+  {% if quiz.available_from or quiz.available_until %}
+  <div class="quiz-schedule">
+    {% if quiz.available_from %}
+    <span class="schedule-badge"><i class="fa-solid fa-calendar-day"></i> Opens: {{ quiz.available_from.strftime('%Y-%m-%d %H:%M') }}</span>
+    {% endif %}
+    {% if quiz.available_until %}
+    <span class="schedule-badge"><i class="fa-solid fa-calendar-xmark"></i> Closes: {{ quiz.available_until.strftime('%Y-%m-%d %H:%M') }}</span>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <form method="post" id="quiz-form" class="quiz-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" id="action-input" value="next">
+
+    <div class="question-card">
+      <p class="question-text"><b>Q{{ q_index + 1 }}:</b> {{ question.question }}</p>
+      <div class="options-list">
+        {% for opt in question.options.split('|') %}
+        <label class="option-label">
+          <input type="radio" name="answer" value="{{ opt }}" {% if current_answer == opt %}checked{% endif %}>
+          <span>{{ opt }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="quiz-nav">
+      {% if q_index > 0 %}
+      <button type="button" onclick="submitAction('prev')" class="btn-action">
+        <i class="fa-solid fa-arrow-left"></i> Previous
+      </button>
+      {% endif %}
+      {% if q_index + 1 < total %}
+      <button type="button" onclick="submitAction('next')" class="btn-primary">
+        <i class="fa-solid fa-arrow-right"></i> Next
+      </button>
+      {% else %}
+      <button type="button" onclick="submitAction('submit')" class="btn-primary">
+        <i class="fa-solid fa-paper-plane"></i> Submit Quiz
+      </button>
+      {% endif %}
+    </div>
+  </form>
 </div>
 
-<form method="post" id="quiz-form">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <input type="hidden" name="action" id="action-input" value="next">
-
-  <div class="card question-card">
-    <p class="question-text"><b>Q{{ q_index + 1 }}:</b> {{ question.question }}</p>
-    <div class="options-list">
-      {% for opt in question.options.split('|') %}
-      <label class="option-label">
-        <input type="radio" name="answer" value="{{ opt }}" {% if current_answer == opt %}checked{% endif %}>
-        <span>{{ opt }}</span>
-      </label>
-      {% endfor %}
-    </div>
-  </div>
-
-  <div class="quiz-nav">
-    {% if q_index > 0 %}
-    <button type="button" onclick="submitAction('prev')" class="btn-action">
-      <i class="fa-solid fa-arrow-left"></i> Previous
-    </button>
-    {% endif %}
-    {% if q_index + 1 < total %}
-    <button type="button" onclick="submitAction('next')" class="btn-primary">
-      <i class="fa-solid fa-arrow-right"></i> Next
-    </button>
-    {% else %}
-    <button type="button" onclick="submitAction('submit')" class="btn-primary">
-      <i class="fa-solid fa-paper-plane"></i> Submit Quiz
-    </button>
-    {% endif %}
-  </div>
-</form>
-
+{% if time_limit > 0 %}
 <script>
-  function submitAction(action) {
-    document.getElementById('action-input').value = action;
-    document.getElementById('quiz-form').submit();
-  }
-
-  {% if time_limit > 0 %}
   let timeRemaining = {{ time_remaining }};
   const timerEl = document.getElementById('timer-display');
   const timerBar = document.getElementById('quiz-timer');
@@ -63,31 +81,39 @@
 
     const pct = timeRemaining / totalTime;
     if (pct <= 0.1) {
-      timerBar.style.background = '#fef2f2';
-      timerBar.style.borderColor = '#ef4444';
-      timerEl.style.color = '#ef4444';
+      timerBar.style.background = '#fee2e2';
+      timerBar.style.borderColor = '#fecaca';
+      timerEl.style.color = '#b91c1c';
     } else if (pct <= 0.25) {
-      timerBar.style.background = '#fffbeb';
-      timerBar.style.borderColor = '#f59e0b';
-      timerEl.style.color = '#f59e0b';
+      timerBar.style.background = '#fef3c7';
+      timerBar.style.borderColor = '#fcd34d';
+      timerEl.style.color = '#b86b00';
     }
 
     if (timeRemaining <= 0) {
       clearInterval(timerInterval);
-      submitAction('submit');
+      document.getElementById('action-input').value = 'submit';
+      document.getElementById('quiz-form').submit();
     }
     timeRemaining--;
   }
 
   const timerInterval = setInterval(updateTimer, 1000);
   updateTimer();
-  {% endif %}
+</script>
+{% endif %}
+
+<script>
+  function submitAction(action) {
+    document.getElementById('action-input').value = action;
+    document.getElementById('quiz-form').submit();
+  }
 </script>
 
 <style>
-  .quiz-progress{font-weight:600;color:#0d9488;background:#f0fdf4;padding:6px 12px;border-radius:20px;font-size:14px;}
-  .quiz-nav{display:flex;gap:12px;justify-content:space-between;margin-top:24px;flex-wrap:wrap;}
-  .btn-action{padding:12px 20px;background:#f5f5f5;color:#064e3b;border:none;border-radius:8px;font-size:15px;cursor:pointer;transition:.2s;}
-  .btn-action:hover{background:#e8f5e9;color:#0d9488;}
+  .quiz-form { display: flex; flex-direction: column; gap: 20px; }
+  .question-text { margin: 0 0 20px; font-size: 1.25rem; color: var(--color-text-dark); line-height: 1.5; }
+  .option-label span { font-size: 1rem; color: var(--color-text-base); }
 </style>
+
 {% endblock %}

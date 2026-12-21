@@ -1,36 +1,103 @@
 {% extends "base.html" %}{% block content %}
-<h2>Create Quiz</h2>
-<form method="post" id="f">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input name="title" placeholder="Quiz title" required>
-<div class="form-row">
-  <label>Time Limit (minutes, 0 = no limit)</label>
-  <input name="time_limit" type="number" min="0" max="300" value="0" placeholder="0">
-</div>
-<div id="qs"></div>
-<button type="button" onclick="addQ()">Add Question</button>
-<button type="submit">Save Quiz</button>
-</form>
-<script>
+
+<div class="card" style="max-width: 720px; margin: 32px auto;">
+  <div class="page-header-row">
+    <div>
+      <span class="section-label">Create a quiz</span>
+      <h2 class="section-title" style="margin-bottom: 0;">New Quiz</h2>
+      <p class="section-sub" style="margin: 4px 0 0;">Build a multiple-choice quiz and share the code with your class.</p>
+    </div>
+    <a href="{{ url_for('dashboard') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back to dashboard</a>
+  </div>
+
+  <form method="post" id="f" class="quiz-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-field">
+      <label for="title">Quiz title</label>
+      <input id="title" name="title" placeholder="Quiz title" required>
+    </div>
+
+    <div class="form-field">
+      <label for="time_limit">Time Limit (minutes, 0 = no limit)</label>
+      <input id="time_limit" name="time_limit" type="number" min="0" max="300" value="0" placeholder="0">
+    </div>
+
+    <div class="form-field">
+      <label for="available_from">Available From (optional)</label>
+      <input id="available_from" name="available_from" type="datetime-local">
+      <small>Leave empty for immediately available.</small>
+    </div>
+
+    <div class="form-field">
+      <label for="available_until">Available Until (optional)</label>
+      <input id="available_until" name="available_until" type="datetime-local">
+      <small>Leave empty for no end date.</small>
+    </div>
+
+    <div id="qs"></div>
+
+    <div class="btn-row">
+      <button type="button" onclick="addQ()" class="btn-action"><i class="fa-solid fa-plus"></i> Add Question</button>
+      <button type="submit" class="btn-primary">Save Quiz</button>
+    </div>
+  </form>
+
+  <script>
 let i=0;
 function addQ(){
-  const d=document.createElement('div'); d.className='card';
-  d.innerHTML=`<p>Question ${i+1}</p><input name="q${i}" placeholder="Question" required>
-  <input name="q${i}_o0" placeholder="Option 1" required>
-  <input name="q${i}_o1" placeholder="Option 2" required>
-  <input name="q${i}_o2" placeholder="Option 3" required>
-  <input name="q${i}_o3" placeholder="Option 4" required>
-  <select name="q${i}_ans" required><option value="">Correct answer</option>
-  <option value="">placeholder</option></select>`;
-  // fix select options via JS below
+  const d=document.createElement('div'); d.className='card question-editor-card';
+  d.innerHTML=`<div class="question-editor-header">
+    <strong style="color: var(--color-text-dark);">Question ${i+1}</strong>
+    <button type="button" onclick="this.closest('.question-editor-card').remove()" class="btn-action btn-danger btn-sm">
+      <i class="fa-solid fa-xmark"></i> Remove
+    </button>
+  </div>
+  <div class="form-field">
+    <label for="q${i}">Question text</label>
+    <input id="q${i}" name="q${i}" placeholder="Enter the question" required>
+  </div>
+  <div class="options-grid">
+    <div class="form-field">
+      <label for="q${i}_o0">Option 1</label>
+      <input id="q${i}_o0" name="q${i}_o0" placeholder="Option 1" required>
+    </div>
+    <div class="form-field">
+      <label for="q${i}_o1">Option 2</label>
+      <input id="q${i}_o1" name="q${i}_o1" placeholder="Option 2" required>
+    </div>
+    <div class="form-field">
+      <label for="q${i}_o2">Option 3</label>
+      <input id="q${i}_o2" name="q${i}_o2" placeholder="Option 3" required>
+    </div>
+    <div class="form-field">
+      <label for="q${i}_o3">Option 4</label>
+      <input id="q${i}_o3" name="q${i}_o3" placeholder="Option 4" required>
+    </div>
+  </div>
+  <div class="form-field" style="margin-top: 8px;">
+    <label for="q${i}_ans">Correct answer</label>
+    <select id="q${i}_ans" name="q${i}_ans" required>
+      <option value="">Select correct answer</option>
+    </select>
+  </div>`;
   document.getElementById('qs').appendChild(d);
   const sel=d.querySelector('select');
-  sel.innerHTML='<option value="">Correct answer</option>';
-  for(let j=0;j<4;j++){const o=document.createElement('option');o.value=d.querySelector(`input[name="q${i}_o${j}"]`).value||`opt${j}`;o.textContent=`Option ${j+1}`;sel.appendChild(o);}
-  // update option values on input
+  for(let j=0;j<4;j++){const o=document.createElement('option');o.value=`opt${j}`;o.textContent=`Option ${j+1}`;sel.appendChild(o);}
   for(let j=0;j<4;j++){const inp=d.querySelector(`input[name="q${i}_o${j}"]`);inp.addEventListener('input',()=>{sel.options[j+1].value=inp.value;sel.options[j+1].textContent=inp.value||`Option ${j+1}`;});}
   i++;
 }
 addQ();
 </script>
+</div>
+
+<style>
+  .page-header-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .quiz-form { display: flex; flex-direction: column; gap: 20px; }
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .question-editor-card { padding: 20px; margin-bottom: 16px; }
+  .question-editor-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+</style>
+
 {% endblock %}

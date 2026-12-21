@@ -1,0 +1,97 @@
+{% extends "base.html" %}{% block content %}
+
+<section class="privacy-hero">
+  <span class="section-label">Privacy Policy</span>
+  <h1 class="section-title">Privacy Policy</h1>
+  <p class="section-sub">Quizly is committed to protecting your privacy and being transparent about how we collect, use, and store your personal information.</p>
+</section>
+
+<section class="privacy-section">
+  <h2>Information we collect</h2>
+  <p>When you sign up for a Quizly account, we collect:</p>
+  <ul class="privacy-list">
+    <li><strong>Name and username</strong> — used to identify you and display your name on certificates and results.</li>
+    <li><strong>Email address</strong> — used for account login, password resets, and occasional service notifications.</li>
+    <li><strong>Institution and registration number</strong> (students only) — used to identify you on quiz results and leaderboards visible to your lecturer.</li>
+    <li><strong>Role</strong> (student or lecturer) — determines which parts of the site you can access.</li>
+    <li><strong>Quiz answers and scores</strong> — stored so lecturers can grade attempts and students can view their own results.</li>
+  </ul>
+</section>
+
+<section class="privacy-section">
+  <h2>How we use your information</h2>
+  <ul class="privacy-list">
+    <li>To create and manage your account.</li>
+    <li>To let lecturers build quizzes, share codes, and view student results.</li>
+    <li>To let students join quizzes, take them, and receive scores and certificates.</li>
+    <li>To send password reset links and account-related notifications.</li>
+  </ul>
+</section>
+
+<section class="privacy-section">
+  <h2>Who can see your information</h2>
+  <ul class="privacy-list">
+    <li><strong>Lecturers</strong> can see results, names, registration numbers, and institutions of students who take their quizzes.</li>
+    <li><strong>Students</strong> can see only their own results and certificates.</li>
+    <li>Quizly administrators can access account data for support, maintenance, and security purposes.</li>
+    <li>We do not sell or rent your personal information to third parties.</li>
+  </ul>
+</section>
+
+<section class="privacy-section">
+  <h2>Security</h2>
+  <p>
+    Passwords are stored as salted cryptographic hashes, never in plain text. All data is stored in a secured database. We follow industry-standard practices to protect your information, though no internet transmission is ever 100% secure.
+  </p>
+</section>
+
+<section class="privacy-section">
+  <h2>Your rights</h2>
+  <p>
+    You can update your profile information at any time from your account settings. You can request deletion of your account and associated data by contacting us. Lecturers can delete their own quizzes, which removes all associated student attempts and results.
+  </p>
+</section>
+
+<section class="privacy-section">
+  <h2>Cookies</h2>
+  <p>
+    We use session cookies to keep you logged in while you browse the site. These cookies are essential for the site to function and do not track you across other websites.
+  </p>
+</section>
+
+<section class="privacy-section">
+  <h2>Contact us</h2>
+  <p>
+    If you have questions about this Privacy Policy or your data, contact us at <a href="mailto:support@quizly.co.ke">support@quizly.co.ke</a>.
+  </p>
+</section>
+
+<section class="privacy-cta">
+  <h2>Ready to get started?</h2>
+  <p>Creating an account takes less than a minute.</p>
+  <div class="privacy-cta-actions">
+    <a href="{{ url_for('signup') }}" class="btn-primary btn-light"><i class="fa-solid fa-user-plus"></i> Get started</a>
+    <a href="{{ url_for('login') }}" class="btn-text">I already have an account <i class="fa-solid fa-arrow-right"></i></a>
+  </div>
+</section>
+
+<style>
+  .privacy-hero { text-align: center; padding: 40px 0 40px; }
+  .privacy-hero .section-sub { margin: 0 auto; }
+  .privacy-section { margin: 32px 0; }
+  .privacy-section h2 { color: var(--color-text-dark); margin: 0 0 12px; font-size: 22px; font-family: 'Playfair Display', serif; }
+  .privacy-section p { color: var(--color-text-base); line-height: 1.7; font-size: 15px; margin: 0 0 12px; }
+  .privacy-list { list-style: none; padding: 0; margin: 12px 0 0; }
+  .privacy-list li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; color: var(--color-text-base); font-size: 15px; line-height: 1.5; }
+  .privacy-list li i { color: var(--color-primary); margin-top: 4px; flex-shrink: 0; }
+  .privacy-cta { text-align: center; background: var(--color-primary); color: #fff; padding: 40px 24px; border-radius: 16px; margin-top: 40px; }
+  .privacy-cta h2 { margin: 0 0 8px; color: #fff; font-size: 24px; }
+  .privacy-cta p { margin: 0 0 20px; opacity: 0.9; }
+  .privacy-cta-actions { display: flex; gap: 16px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .btn-light { background: #fff; color: var(--color-primary); }
+  .btn-light:hover { background: #f0fdf4; color: var(--color-primary); }
+  .privacy-cta-actions .btn-text { color: #fff; }
+  .privacy-cta-actions .btn-text:hover { color: var(--color-primary-light); }
+</style>
+
+{% endblock %}

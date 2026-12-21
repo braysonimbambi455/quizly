@@ -1,16 +1,57 @@
 {% extends "base.html" %}{% block content %}
-<h2>My Profile</h2>
-<form method="post">
+
+<div class="card" style="max-width: 620px; margin: 32px auto;">
+  <div class="page-header-row">
+    <div>
+      <span class="section-label">Account settings</span>
+      <h2 class="section-title" style="margin-bottom: 0;">My Profile</h2>
+      <p class="section-sub" style="margin: 4px 0 0;">Manage your account settings</p>
+    </div>
+    <a href="{{ url_for('dashboard') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back to dashboard</a>
+  </div>
+
+  <form method="post" class="auth-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input name="username" value="{{user.username}}" placeholder="Username" required>
-<input name="full_name" value="{{user.full_name or ''}}" placeholder="Full official name" required>
-<input name="email" type="email" value="{{user.email or ''}}" placeholder="Email" required>
-<input name="institution" value="{{user.institution or ''}}" placeholder="Institution (optional)">
-{% if session.get('role') == 'student' %}
-<input name="reg_number" value="{{user.reg_number or ''}}" placeholder="Registration number (optional)">
-{% endif %}
-<input name="password" type="password" placeholder="New password (leave blank to keep)">
-<button>Save</button>
-</form>
-<p><a href="{{ url_for('dashboard') }}">Back</a></p>
+
+    <div class="form-field">
+      <label for="username">Username</label>
+      <input id="username" name="username" value="{{user.username}}" placeholder="Username" required>
+    </div>
+
+    <div class="form-field">
+      <label for="full_name">Full official name</label>
+      <input id="full_name" name="full_name" value="{{user.full_name or ''}}" placeholder="Full official name" required>
+    </div>
+
+    <div class="form-field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" value="{{user.email or ''}}" placeholder="Email" required>
+    </div>
+
+    <div class="form-field">
+      <label for="institution">Institution</label>
+      <input id="institution" name="institution" value="{{user.institution or ''}}" placeholder="Institution (optional)">
+    </div>
+
+    {% if session.get('role') == 'student' %}
+    <div class="form-field">
+      <label for="reg_number">Registration number</label>
+      <input id="reg_number" name="reg_number" value="{{user.reg_number or ''}}" placeholder="Registration number (optional)">
+    </div>
+    {% endif %}
+
+    <div class="form-field">
+      <label for="password">New password</label>
+      <input id="password" name="password" type="password" placeholder="Leave blank to keep current">
+    </div>
+
+    <button type="submit" class="btn-primary">Save changes</button>
+  </form>
+</div>
+
+<style>
+  .page-header-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+  .auth-form { display: flex; flex-direction: column; gap: 16px; }
+</style>
+
 {% endblock %}

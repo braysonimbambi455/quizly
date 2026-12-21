@@ -1,10 +1,35 @@
 {% extends "base.html" %}{% block content %}
-<h2>Login</h2>
-<form method="post">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<input name="username" placeholder="Username or Email" required>
-<input name="password" type="password" placeholder="Password" required>
-<button>Login</button>
-</form>
-<p><a href="{{ url_for('signup') }}">Sign up</a> | <a href="{{ url_for('forgot') }}">Forgot password?</a></p>
+
+<div class="card" style="max-width: 480px; margin: 40px auto;">
+  <span class="section-label">Welcome back</span>
+  <h2 class="section-title">Login</h2>
+  <p class="section-sub" style="margin-bottom: 24px;">Sign in to your Quizly account</p>
+
+  <form method="post" class="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="form-field">
+      <label for="username">Username or Email</label>
+      <input id="username" name="username" placeholder="Enter your username or email" required autofocus>
+    </div>
+
+    <div class="form-field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" placeholder="Enter your password" required>
+    </div>
+
+    <button type="submit" class="btn-primary" style="margin-top: 8px;">Login</button>
+  </form>
+
+  <p class="form-footer">
+    Don't have an account? <a href="{{ url_for('signup') }}">Sign up</a> &nbsp;|&nbsp;
+    <a href="{{ url_for('forgot') }}">Forgot password?</a>
+  </p>
+</div>
+
+<style>
+  .auth-form { display: flex; flex-direction: column; gap: 16px; }
+  .form-footer { text-align: center; margin-top: 20px; color: var(--color-text-muted); font-size: 0.95rem; }
+</style>
+
 {% endblock %}

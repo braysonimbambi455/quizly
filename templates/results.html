@@ -1,11 +1,13 @@
 {% extends "base.html" %}{% block content %}
+
 <div class="results-header">
-  <h2>All Results History</h2>
-  <a href="{{ url_for('dashboard') }}" class="btn-back"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
+  <span class="section-label">Results History</span>
+  <h2 class="section-title" style="margin-bottom: 0;">All Results</h2>
+  <a href="{{ url_for('dashboard') }}" class="btn-text"><i class="fa-solid fa-arrow-left"></i> Back to Dashboard</a>
 </div>
 
 {% if rows %}
-<div class="table-container">
+<div class="table-container" style="background: #fff; border: 1px solid var(--color-border-light); border-radius: 14px; overflow: hidden;">
   <table class="results-table">
     <thead>
       <tr>
@@ -13,7 +15,7 @@
         <th>Student Name</th>
         <th>Registration Number</th>
         <th>Institution</th>
-        <th>CAT Title</th>
+        <th>Quiz Title</th>
         <th>Quiz Code</th>
         <th>Marks Obtained</th>
         <th>Total Marks</th>
@@ -25,14 +27,14 @@
       {% for r in rows %}
       <tr>
         <td>{{ loop.index }}</td>
-        <td>{{ r.full_name or r.username }}</td>
+        <td style="font-weight: 600; color: var(--color-text-dark);">{{ r.full_name or r.username }}</td>
         <td>{{ r.reg_number or '-' }}</td>
         <td>{{ r.institution or '-' }}</td>
         <td>{{ r.title }}</td>
         <td><code>{{ r.code }}</code></td>
-        <td class="score-cell">{{ r.score }}</td>
+        <td class="score-cell" style="font-weight: 600; color: var(--color-primary);">{{ r.score }}</td>
         <td>{{ r.total }}</td>
-        <td class="percentage-cell">{{ "%.1f"|format((r.score*1.0/r.total)*100) }}%</td>
+        <td class="percentage-cell" style="font-weight: 600; color: var(--color-primary);">{{ "%.1f"|format((r.score*1.0/r.total)*100) }}%</td>
         <td>{{ r.taken_at }}</td>
       </tr>
       {% endfor %}
@@ -45,4 +47,5 @@
   <p>No results recorded yet.</p>
 </div>
 {% endif %}
+
 {% endblock %}

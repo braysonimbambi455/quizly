@@ -1,51 +1,60 @@
 {% extends "base.html" %}{% block content %}
+
 <div class="dashboard-header">
   <div>
-    <h2>{{ (role or 'Lecturer')|capitalize }} Dashboard</h2>
+    <span class="section-label">Dashboard</span>
+    <h2 class="section-title" style="margin-bottom: 4px;">{{ (role or 'Lecturer')|capitalize }} Dashboard</h2>
     <p class="dashboard-subtitle">Welcome back, {{ session.get('full_name') or session.get('username') }}</p>
   </div>
   <a href="{{ url_for('create_quiz') }}" class="btn-primary"><i class="fa-solid fa-plus"></i> Create New Quiz</a>
 </div>
 
-<div class="stats-grid">
+<div class="stats-grid" style="margin-bottom: 24px;">
   <div class="stat-card">
-    <div class="stat-icon"><i class="fa-solid fa-file-lines"></i></div>
-    <div class="stat-info">
-      <div class="stat-value">{{ quizzes|length }}</div>
-      <div class="stat-label">Total Quizzes</div>
+    <div style="display:flex; align-items:center; gap: 16px;">
+      <div class="stat-icon"><i class="fa-solid fa-file-lines"></i></div>
+      <div>
+        <div class="stat-value">{{ quizzes|length }}</div>
+        <div class="stat-label">Total Quizzes</div>
+      </div>
     </div>
   </div>
   <div class="stat-card">
-    <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
-    <div class="stat-info">
-      <div class="stat-value">{{ total_attempts or 0 }}</div>
-      <div class="stat-label">Total Attempts</div>
+    <div style="display:flex; align-items:center; gap: 16px;">
+      <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+      <div>
+        <div class="stat-value">{{ total_attempts or 0 }}</div>
+        <div class="stat-label">Total Attempts</div>
+      </div>
     </div>
   </div>
   <div class="stat-card">
-    <div class="stat-icon"><i class="fa-solid fa-question"></i></div>
-    <div class="stat-info">
-      <div class="stat-value">{{ total_questions or 0 }}</div>
-      <div class="stat-label">Total Questions</div>
+    <div style="display:flex; align-items:center; gap: 16px;">
+      <div class="stat-icon"><i class="fa-solid fa-question"></i></div>
+      <div>
+        <div class="stat-value">{{ total_questions or 0 }}</div>
+        <div class="stat-label">Total Questions</div>
+      </div>
     </div>
   </div>
 </div>
 
 <div class="dashboard-section">
   <div class="section-header">
-    <h3><i class="fa-solid fa-list"></i> Your Quizzes</h3>
+    <h3 class="section-title-sm"><i class="fa-solid fa-list"></i> Your Quizzes</h3>
     <a href="{{ url_for('results_history') }}" class="btn-text">View All Results <i class="fa-solid fa-arrow-right"></i></a>
   </div>
+
   {% if quizzes %}
   <div class="quiz-grid">
     {% for q in quizzes %}
     <div class="quiz-card-modern">
       <div class="quiz-card-header">
         <div>
-          <h4>{{ q.title }}</h4>
+          <h4 style="margin: 0 0 8px; color: var(--color-text-dark); font-size: 16px; font-family: 'Playfair Display', serif;">{{ q.title }}</h4>
           <span class="quiz-code">Code: {{ q.code }}</span>
         </div>
-        <span class="quiz-date">{{ q.created_at or 'Recent' }}</span>
+        <span class="quiz-date" style="font-size: 12px; color: var(--color-text-light);">{{ q.created_at or 'Recent' }}</span>
       </div>
       <div class="quiz-card-stats">
         <div class="mini-stat">
@@ -61,6 +70,16 @@
           <span class="mini-label">Time (min)</span>
         </div>
       </div>
+      {% if q.available_from or q.available_until %}
+      <div class="quiz-schedule" style="display:flex; gap: 8px; padding: 12px 20px; background: var(--color-bg-form); border-top: 1px solid var(--color-border-lighter); border-bottom: 1px solid var(--color-border-lighter); flex-wrap: wrap;">
+        {% if q.available_from %}
+        <span class="schedule-badge"><i class="fa-solid fa-calendar-day"></i> Opens: {{ q.available_from.strftime('%Y-%m-%d %H:%M') }}</span>
+        {% endif %}
+        {% if q.available_until %}
+        <span class="schedule-badge"><i class="fa-solid fa-calendar-xmark"></i> Closes: {{ q.available_until.strftime('%Y-%m-%d %H:%M') }}</span>
+        {% endif %}
+      </div>
+      {% endif %}
       <div class="quiz-card-actions">
         <a href="{{ url_for('quiz_results', qid=q.id) }}" class="btn-action"><i class="fa-solid fa-chart-bar"></i> Results</a>
         <a href="{{ url_for('view_questions', qid=q.id) }}" class="btn-action"><i class="fa-solid fa-list"></i> Questions</a>
@@ -68,12 +87,8 @@
           <a href="{{ url_for('edit_quiz', qid=q.id) }}" class="btn-action"><i class="fa-solid fa-pen"></i> Edit</a>
           <a href="{{ url_for('edit_questions', qid=q.id) }}" class="btn-action"><i class="fa-solid fa-list-check"></i> Edit Questions</a>
         {% else %}
-          <span class="btn-action btn-disabled" title="Cannot edit — students have taken this quiz">
-            <i class="fa-solid fa-lock"></i> Edit locked
-          </span>
-          <span class="btn-action btn-disabled" title="Cannot edit — students have taken this quiz">
-            <i class="fa-solid fa-lock"></i> Questions locked
-          </span>
+          <span class="btn-action btn-disabled" title="Cannot edit — students have taken this quiz"><i class="fa-solid fa-lock"></i> Edit locked</span>
+          <span class="btn-action btn-disabled" title="Cannot edit — students have taken this quiz"><i class="fa-solid fa-lock"></i> Questions locked</span>
         {% endif %}
         <form method="post" action="{{ url_for('delete_quiz', qid=q.id) }}" style="display:inline;" onsubmit="return confirm('Delete this quiz and all its results?')">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -92,4 +107,18 @@
   </div>
   {% endif %}
 </div>
+
+<style>
+  .section-title-sm {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4rem;
+    color: var(--color-text-dark);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-title-sm i { color: var(--color-primary); }
+</style>
+
 {% endblock %}
