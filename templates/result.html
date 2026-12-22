@@ -63,7 +63,7 @@
   <div class="certificate-section">
     <h3 class="section-title-sm"><i class="fa-solid fa-certificate"></i> Certificate of Achievement</h3>
     <div class="certificate-preview modern-cert">
-      <div class="cert-seal"><i class="fa-solid fa-award"></i></div>
+      <img src="{{ url_for('static', filename='badge.jpg') }}" alt="Achievement Badge" class="cert-badge-img">
       <h4 class="cert-title">Certificate of Achievement</h4>
       <p class="cert-sub">This certifies that</p>
       <h2 class="cert-name">{{ username }}</h2>
@@ -156,7 +156,7 @@
   .section-title-sm i { color: var(--color-primary); }
   .certificate-section { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--color-border-light); }
   .modern-cert{ background: var(--color-bg-white); border: 1px solid var(--color-border-light); border-radius: 20px; padding: 44px 32px; margin: 24px 0; text-align: center; position: relative; box-shadow: var(--shadow-lg); }
-  .modern-cert .cert-seal{ width: 72px; height: 72px; margin: 0 auto 20px; background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover)); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; box-shadow: 0 10px 28px rgba(30, 58, 95, 0.3); }
+  .modern-cert .cert-badge-img{ width: 100px; height: 100px; object-fit: cover; border-radius: 50%; margin: 0 auto 22px; border: 5px solid #c5a059; box-shadow: 0 10px 28px rgba(30, 58, 95, 0.3); }
   .modern-cert .cert-title{ font-family: 'Playfair Display', serif; font-size: 1.7rem; color: var(--color-text-dark); margin: 0 0 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
   .modern-cert .cert-sub{ color: var(--color-text-muted); font-size: 0.95rem; margin: 6px 0; line-height: 1.6; }
   .modern-cert .cert-name{ font-family: 'Playfair Display', serif; font-size: 1.7rem; color: var(--color-text-dark); margin: 12px 0 10px; font-weight: 700; }

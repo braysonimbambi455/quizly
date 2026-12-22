@@ -19,9 +19,7 @@
         <div class="cert-frame"></div>
 
         <div class="cert-body">
-          <div class="cert-seal">
-            <i class="fa-solid fa-award"></i>
-          </div>
+          <img src="{{ url_for('static', filename='badge.jpg') }}" alt="Achievement Badge" class="cert-badge-img">
 
           <div class="cert-title">Certificate of Achievement</div>
 
@@ -93,19 +91,19 @@
   .cert-corner.br{ bottom: -2px; right: -2px; border-left: none; border-top: none; border-radius: 0 0 0 6px; }
   .cert-frame{ position: absolute; inset: 6px; border: 1px solid var(--color-border-light); border-radius: 18px; pointer-events: none; }
 
-  .cert-body{ position: relative; z-index: 2; text-align: center; }
-  .cert-seal{ width: 96px; height: 96px; margin: 0 auto 24px; background: linear-gradient(135deg, var(--cert-navy), var(--cert-navy-dark)); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 36px; box-shadow: 0 12px 32px rgba(30, 58, 95, 0.35); }
-  .cert-title{ font-family: 'Playfair Display', serif; font-size: 2rem; color: var(--cert-ink); margin: 0 0 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-  .cert-subtitle{ color: var(--cert-muted); font-size: 1rem; margin: 6px 0; line-height: 1.6; }
-  .cert-name{ font-family: 'Playfair Display', serif; font-size: 1.9rem; color: var(--cert-ink); margin: 14px 0 10px; font-weight: 700; }
-  .cert-quiz{ font-size: 1.25rem; color: var(--color-primary); font-weight: 600; margin: 10px 0 6px; font-family: 'Inter', sans-serif; }
-  .cert-score{ color: var(--cert-muted); font-size: 1rem; margin: 8px 0 24px; line-height: 1.6; }
+  .cert-body{ position: relative; z-index: 2; text-align: center; display: flex; flex-direction: column; justify-content: space-between; height: 100%; min-height: 560px; }
+  .cert-badge-img{ width: 120px; height: 120px; object-fit: cover; border-radius: 50%; margin: 0 auto 28px; border: 6px solid var(--cert-gold); box-shadow: 0 12px 32px rgba(30, 58, 95, 0.35); }
+  .cert-title{ font-family: 'Playfair Display', serif; font-size: 2rem; color: var(--cert-ink); margin: 0 0 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .cert-subtitle{ color: var(--cert-muted); font-size: 1rem; margin: 10px 0; line-height: 1.6; }
+  .cert-name{ font-family: 'Playfair Display', serif; font-size: 2.1rem; color: var(--cert-ink); margin: 16px 0 12px; font-weight: 700; }
+  .cert-quiz{ font-size: 1.35rem; color: var(--color-primary); font-weight: 600; margin: 12px 0 8px; font-family: 'Inter', sans-serif; }
+  .cert-score{ color: var(--cert-muted); font-size: 1.05rem; margin: 10px 0 28px; line-height: 1.6; }
   .cert-score strong{ color: var(--cert-ink); font-weight: 700; }
   .cert-score-percent{ color: var(--cert-gold); font-weight: 700; margin-left: 4px; }
 
-  .cert-badge{ display: inline-flex; align-items: center; gap: 8px; background: var(--color-bg-primary); border: 1px solid var(--color-border-light); border-radius: 14px; padding: 10px 20px; margin: 16px auto 0; font-size: 0.9rem; color: var(--cert-ink); font-weight: 600; max-fit-content: max-content; }
+  .cert-badge{ display: inline-flex; align-items: center; gap: 8px; background: var(--color-bg-primary); border: 1px solid var(--color-border-light); border-radius: 14px; padding: 10px 22px; margin: 18px auto 0; font-size: 0.9rem; color: var(--cert-ink); font-weight: 600; }
   .badge-grade{ color: var(--color-text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
-  .badge-percent{ color: var(--cert-navy); font-size: 1.1rem; font-weight: 700; font-family: 'Playfair Display', serif; }
+  .badge-percent{ color: var(--cert-navy); font-size: 1.15rem; font-weight: 700; font-family: 'Playfair Display', serif; }
 
   .cert-footer-row{ display: flex; justify-content: space-between; gap: 24px; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--color-border-light); }
   .cert-footer-cell{ flex: 1; }
