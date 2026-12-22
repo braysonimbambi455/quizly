@@ -606,8 +606,18 @@ def create_quiz():
         except ValueError:
             time_limit = 0
 
-        available_from = request.form.get("available_from", "") or None
-        available_until = request.form.get("available_until", "") or None
+        available_from_date = request.form.get("available_from_date", "") or None
+        available_from_time = request.form.get("available_from_time", "") or None
+        available_until_date = request.form.get("available_until_date", "") or None
+        available_until_time = request.form.get("available_until_time", "") or None
+
+        # Combine date + time into a single timestamp
+        available_from = None
+        if available_from_date:
+            available_from = available_from_date + " " + (available_from_time or "00:00:00")
+        available_until = None
+        if available_until_date:
+            available_until = available_until_date + " " + (available_until_time or "00:00:00")
 
         # Validate schedule: if both set, available_from must be before available_until
         if available_from and available_until and available_from >= available_until:
@@ -690,8 +700,18 @@ def edit_quiz(qid):
             except ValueError:
                 time_limit = 0
 
-            available_from = request.form.get("available_from", "") or None
-            available_until = request.form.get("available_until", "") or None
+            available_from_date = request.form.get("available_from_date", "") or None
+            available_from_time = request.form.get("available_from_time", "") or None
+            available_until_date = request.form.get("available_until_date", "") or None
+            available_until_time = request.form.get("available_until_time", "") or None
+
+            # Combine date + time into a single timestamp
+            available_from = None
+            if available_from_date:
+                available_from = available_from_date + " " + (available_from_time or "00:00:00")
+            available_until = None
+            if available_until_date:
+                available_until = available_until_date + " " + (available_until_time or "00:00:00")
 
             # Validate schedule: if both set, available_from must be before available_until
             if available_from and available_until and available_from >= available_until:
