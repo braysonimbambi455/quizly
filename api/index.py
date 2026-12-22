@@ -217,7 +217,9 @@ def init_db():
             code TEXT UNIQUE NOT NULL,
             title TEXT NOT NULL,
             lecturer_id INTEGER NOT NULL REFERENCES users(id),
-            time_limit INTEGER DEFAULT 0
+            time_limit INTEGER DEFAULT 0,
+            available_from TIMESTAMP,
+            available_until TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS questions (
             id SERIAL PRIMARY KEY,
@@ -258,6 +260,8 @@ def init_db():
         );
         """)
         cur.execute("ALTER TABLE questions ADD COLUMN IF NOT EXISTS question_type TEXT NOT NULL DEFAULT 'multiple_choice'")
+        cur.execute("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS available_from TIMESTAMP")
+        cur.execute("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS available_until TIMESTAMP")
         c.commit()
 
 init_db()
@@ -602,6 +606,14 @@ def create_quiz():
         except ValueError:
             time_limit = 0
 
+        available_from = request.form.get("available_from", "") or None
+        available_until = request.form.get("available_until", "") or None
+
+        # Validate schedule: if both set, available_from must be before available_until
+        if available_from and available_until and available_from >= available_until:
+            flash("Available From must be before Available Until", "error")
+            return redirect(url_for("create_quiz"))
+
         questions, errors = parse_questions_from_form(request.form)
         if errors:
             for e in errors:
@@ -612,8 +624,8 @@ def create_quiz():
         with db() as c:
             cur = c.cursor()
             cur.execute(
-                "INSERT INTO quizzes(code,title,lecturer_id,time_limit) VALUES (%s,%s,%s,%s) RETURNING id",
-                (code, title, session["user_id"], time_limit))
+                "INSERT INTO quizzes(code,title,lecturer_id,time_limit,available_from,available_until) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+                (code, title, session["user_id"], time_limit, available_from, available_until))
             qid = cur.fetchone()["id"]
             for q in questions:
                 cur.execute(
@@ -678,8 +690,16 @@ def edit_quiz(qid):
             except ValueError:
                 time_limit = 0
 
-            cur.execute("UPDATE quizzes SET title=%s, time_limit=%s WHERE id=%s",
-                        (title, time_limit, qid))
+            available_from = request.form.get("available_from", "") or None
+            available_until = request.form.get("available_until", "") or None
+
+            # Validate schedule: if both set, available_from must be before available_until
+            if available_from and available_until and available_from >= available_until:
+                flash("Available From must be before Available Until", "error")
+                return redirect(url_for("edit_quiz", qid=qid))
+
+            cur.execute("UPDATE quizzes SET title=%s, time_limit=%s, available_from=%s, available_until=%s WHERE id=%s",
+                        (title, time_limit, available_from, available_until, qid))
             c.commit()
             flash("Quiz updated", "success")
             return redirect(url_for("dashboard"))
@@ -813,6 +833,23 @@ def take_quiz(code):
             return redirect(url_for("result", code=code))
         cur.execute("SELECT * FROM questions WHERE quiz_id=%s ORDER BY id", (quiz["id"],))
         qs = cur.fetchall()
+
+        # Schedule enforcement
+        now = datetime.datetime.now()
+        if quiz.get("available_from"):
+            af = quiz["available_from"]
+            if hasattr(af, "replace"):
+                af = af.replace(tzinfo=None)
+            if now < af:
+                flash(f"This quiz is not available yet. It opens at {af.strftime('%Y-%m-%d %H:%M')}.", "error")
+                return redirect(url_for("dashboard"))
+        if quiz.get("available_until"):
+            au = quiz["available_until"]
+            if hasattr(au, "replace"):
+                au = au.replace(tzinfo=None)
+            if now > au:
+                flash(f"This quiz has closed. It was available until {au.strftime('%Y-%m-%d %H:%M')}.", "error")
+                return redirect(url_for("dashboard"))
 
         # Load saved progress from database so answers survive browser close
         cur.execute("SELECT question_id, chosen_answer FROM quiz_progress WHERE quiz_id=%s AND student_id=%s",
