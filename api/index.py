@@ -258,6 +258,13 @@ def init_db():
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(quiz_id, student_id, question_id)
         );
+        CREATE TABLE IF NOT EXISTS quiz_sessions (
+            id SERIAL PRIMARY KEY,
+            quiz_id INTEGER NOT NULL REFERENCES quizzes(id),
+            student_id INTEGER NOT NULL REFERENCES users(id),
+            started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(quiz_id, student_id)
+        );
         """)
         cur.execute("ALTER TABLE questions ADD COLUMN IF NOT EXISTS question_type TEXT NOT NULL DEFAULT 'multiple_choice'")
         cur.execute("ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS available_from TIMESTAMP")
@@ -287,8 +294,10 @@ def finish_quiz(quiz, qs, answers, user_id):
                 "INSERT INTO student_answers(result_id,question_id,chosen_answer,is_correct) "
                 "VALUES (%s,%s,%s,%s)", (result_id, q["id"], chosen, is_correct))
         cur.execute("UPDATE results SET score=%s WHERE id=%s", (score, result_id))
-        # Clean up progress table since answers are now permanent in student_answers
+        # Clean up progress table and quiz session since answers are now permanent in student_answers
         cur.execute("DELETE FROM quiz_progress WHERE quiz_id=%s AND student_id=%s",
+                    (quiz["id"], user_id))
+        cur.execute("DELETE FROM quiz_sessions WHERE quiz_id=%s AND student_id=%s",
                     (quiz["id"], user_id))
         c.commit()
     quiz_id = quiz["id"]
@@ -829,7 +838,16 @@ def enter_quiz():
     if r:
         flash("Already taken this quiz", "error")
         return redirect(url_for("dashboard"))
-    session[f"quiz_start_{quiz['id']}"] = datetime.datetime.now().isoformat()
+    # Persist quiz start server-side so the timer survives browser close
+    with db() as c:
+        cur = c.cursor()
+        cur.execute("""
+            INSERT INTO quiz_sessions (quiz_id, student_id, started_at)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (quiz_id, student_id)
+            DO UPDATE SET started_at = EXCLUDED.started_at
+        """, (quiz["id"], session["user_id"], datetime.datetime.now().isoformat()))
+        c.commit()
     return redirect(url_for("take_quiz", code=code))
 
 @app.route("/quiz/<code>", methods=["GET", "POST"])
@@ -850,6 +868,11 @@ def take_quiz(code):
         if cur.fetchone():
             session.pop(f"quiz_start_{quiz['id']}", None)
             session.pop(f"quiz_answers_{quiz['id']}", None)
+            cur.execute("DELETE FROM quiz_progress WHERE quiz_id=%s AND student_id=%s",
+                        (quiz["id"], session["user_id"]))
+            cur.execute("DELETE FROM quiz_sessions WHERE quiz_id=%s AND student_id=%s",
+                        (quiz["id"], session["user_id"]))
+            c.commit()
             return redirect(url_for("result", code=code))
         cur.execute("SELECT * FROM questions WHERE quiz_id=%s ORDER BY id", (quiz["id"],))
         qs = cur.fetchall()
@@ -880,29 +903,54 @@ def take_quiz(code):
     quiz_id = quiz["id"]
     answers_key = f"quiz_answers_{quiz_id}"
 
+    # progress_map already loaded from DB inside the with block (source of truth).
+    # Merge session cache with DB progress (DB wins on conflict)
     if answers_key not in session:
         session[answers_key] = {}
+    session_answers = session.get(answers_key, {})
+    merged = dict(session_answers)
+    merged.update(progress_map)
+    session[answers_key] = merged
+    session.modified = True
 
-    # Populate session from saved progress if session is empty (browser was closed)
-    if not session.get(answers_key) and progress_map:
-        for qid_str, ans in progress_map.items():
-            session[answers_key][qid_str] = ans
-        session.modified = True
-
+    # Persisted start time from quiz_sessions (survives browser close)
     time_limit = quiz["time_limit"] if quiz["time_limit"] else 0
-    start_time_str = session.get(f"quiz_start_{quiz_id}")
+    start_time_str = None
+    with db() as ts:
+        tcur = ts.cursor()
+        tcur.execute("SELECT started_at FROM quiz_sessions WHERE quiz_id=%s AND student_id=%s",
+                     (quiz_id, session["user_id"]))
+        ts_row = tcur.fetchone()
+        if ts_row:
+            start_time_str = ts_row["started_at"]
+            if hasattr(start_time_str, "isoformat"):
+                start_time_str = start_time_str.isoformat()
+    # Backfill session for template convenience only
+    if start_time_str:
+        session[f"quiz_start_{quiz_id}"] = start_time_str
+
     time_remaining = time_limit * 60 if time_limit > 0 else None
 
     if request.method == "GET" and time_limit > 0 and not start_time_str:
-        session[f"quiz_start_{quiz_id}"] = datetime.datetime.now().isoformat()
-        start_time_str = session[f"quiz_start_{quiz_id}"]
+        # First time starting: record started_at server-side
+        with db() as pc:
+            pcur = pc.cursor()
+            pcur.execute("""
+                INSERT INTO quiz_sessions (quiz_id, student_id, started_at)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (quiz_id, student_id)
+                DO UPDATE SET started_at = EXCLUDED.started_at
+            """, (quiz_id, session["user_id"], datetime.datetime.now().isoformat()))
+            pc.commit()
+        start_time_str = datetime.datetime.now().isoformat()
+        session[f"quiz_start_{quiz_id}"] = start_time_str
 
     if request.method == "GET" and start_time_str and time_limit > 0:
         start_time = datetime.datetime.fromisoformat(start_time_str)
         elapsed = (datetime.datetime.now() - start_time).total_seconds()
         time_remaining = max(0, time_limit * 60 - int(elapsed))
         if time_remaining <= 0:
-            answers = session.get(answers_key, {})
+            answers = dict(progress_map)
             return finish_quiz(quiz, qs, answers, session["user_id"])
 
     if not qs:
@@ -916,7 +964,11 @@ def take_quiz(code):
         q_index = len(qs) - 1
 
     current_q = qs[q_index]
-    current_answer = session.get(answers_key, {}).get(str(current_q["id"]))
+    # Read current answer from the DB source of truth
+    current_answer = progress_map.get(str(current_q["id"]))
+    # Fall back to session cache if DB has nothing
+    if current_answer is None:
+        current_answer = session.get(answers_key, {}).get(str(current_q["id"]))
 
     qtype = current_q.get("question_type") or "multiple_choice"
     current_match = None
@@ -929,10 +981,15 @@ def take_quiz(code):
         chosen = request.form.get("answer")
 
         if action == "exit":
-            # Keep progress in DB so student can resume; just clear session
+            # Keep progress in DB so student can resume; clear session + quiz_sessions
             session.pop(f"quiz_start_{quiz_id}", None)
             session.pop(answers_key, None)
             session.modified = True
+            with db() as pc:
+                pcur = pc.cursor()
+                pcur.execute("DELETE FROM quiz_sessions WHERE quiz_id=%s AND student_id=%s",
+                             (quiz_id, session["user_id"]))
+                pc.commit()
             flash("Quiz exited. Your answers are saved and you can resume later.", "info")
             return redirect(url_for("dashboard"))
 
@@ -953,7 +1010,7 @@ def take_quiz(code):
             session[answers_key][str(current_q["id"])] = chosen
             session.modified = True
 
-        # Persist answer server-side so it survives browser close / session loss
+        # Persist answer server-side as the source of truth
         with db() as pc:
             pcur = pc.cursor()
             pcur.execute("""
@@ -970,7 +1027,8 @@ def take_quiz(code):
         elif action == "next" and q_index + 1 < len(qs):
             return redirect(url_for("take_quiz", code=code) + f"?q={q_index + 1}")
         else:
-            answers = session.get(answers_key, {})
+            answers = dict(progress_map)
+            answers[str(current_q["id"])] = chosen
             return finish_quiz(quiz, qs, answers, session["user_id"])
 
     return render_template("take_quiz.html", quiz=quiz, question=current_q,
