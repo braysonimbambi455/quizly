@@ -1,64 +1,129 @@
 {% extends "base.html" %}{% block content %}
 
-<div class="cert-preview-container" style="text-align: center;">
-  <div class="cert-preview-header">
-    <span class="section-label">Certificate</span>
-    <h2 class="section-title" style="margin-bottom: 0;">Certificate Preview</h2>
-    <span class="quiz-code">Code: {{ quiz.code }}</span>
+<div class="cert-page" style="text-align: center; min-height: 100vh;">
+  <div class="cert-header-bar">
+    <div class="cert-header-inner">
+      <span class="section-label">Certificate</span>
+      <h2 class="section-title">Certificate Preview</h2>
+      <span class="quiz-code">Code: {{ quiz.code }}</span>
+    </div>
   </div>
 
-  <div class="certificate-card">
-    <div class="cert-top-bar"></div>
-    <div class="cert-content">
-      <div class="cert-title">Certificate of Achievement</div>
+  <div class="cert-wrapper">
+    <div class="certificate">
+      <div class="cert-border">
+        <div class="cert-corner tl"></div>
+        <div class="cert-corner tr"></div>
+        <div class="cert-corner bl"></div>
+        <div class="cert-corner br"></div>
+        <div class="cert-frame"></div>
 
-      <div class="golden-badge">
-        <img src="{{ url_for('static', filename='badge.jpg') }}" alt="Achievement Badge" class="badge-img">
-        <div class="badge-grade">GRADE: {{ grade }}</div>
-        <div class="badge-percent">{{ "%.0f"|format(percentage) }}%</div>
-      </div>
+        <div class="cert-body">
+          <div class="cert-seal">
+            <i class="fa-solid fa-award"></i>
+          </div>
 
-      <div class="cert-congrats">Congratulations!</div>
-      <div class="cert-name">{{ username }}</div>
-      <div class="cert-score">You scored <strong>{{ result.score }}/{{ result.total }}</strong> ({{ "%.0f"|format(percentage) }}%)</div>
-      <div class="cert-in">in</div>
-      <div class="cert-quiz">{{ quiz.title }}</div>
+          <div class="cert-title">Certificate of Achievement</div>
 
-      <div class="cert-footer">
-        <span>Completed: {{ result.taken_at }}</span>
-        <span>Quiz Code: {{ quiz.code }}</span>
+          <p class="cert-subtitle">This is to certify that</p>
+
+          <div class="cert-name">{{ username }}</div>
+
+          <p class="cert-subtitle">has successfully completed the quiz</p>
+
+          <div class="cert-quiz">{{ quiz.title }}</div>
+
+          <p class="cert-score">
+            with a score of <strong>{{ result.score }} / {{ result.total }}</strong>
+            <span class="cert-score-percent">({{ "%.0f"|format(percentage) }}%)</span>
+          </p>
+
+          <div class="cert-badge">
+            <span class="badge-grade">GRADE:</span>
+            <span class="badge-percent">{{ "%.0f"|format(percentage) }}%</span>
+          </div>
+
+          <div class="cert-footer-row">
+            <div class="cert-footer-cell">
+              <span class="footer-label">Date</span>
+              <span class="footer-value">{{ result.taken_at }}</span>
+            </div>
+            <div class="cert-footer-cell">
+              <span class="footer-label">Quiz Code</span>
+              <span class="footer-value">{{ quiz.code }}</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
-  <div class="preview-actions">
-    <a href="{{ url_for('certificate_pdf', code=quiz.code) }}" class="btn-download-preview"><i class="fa-solid fa-download"></i> Download PDF</a>
-    <a href="{{ url_for('my_results') }}" class="btn-back-preview"><i class="fa-solid fa-arrow-left"></i> Back to Results</a>
+  <div class="cert-actions">
+    <a href="{{ url_for('certificate_pdf', code=quiz.code) }}" class="btn-cert-download"><i class="fa-solid fa-download"></i> Download PDF</a>
+    <a href="{{ url_for('my_results') }}" class="btn-cert-back"><i class="fa-solid fa-arrow-left"></i> Back to Results</a>
   </div>
 </div>
 
 <style>
-  .cert-preview-container { padding: 24px 0; }
-  .cert-preview-header { display: flex; justify-content: center; align-items: center; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
-  .certificate-card { background: #fff; border: 2px solid var(--color-border-light); border-radius: 20px; max-width: 500px; margin: 0 auto 24px; overflow: hidden; box-shadow: var(--shadow-lg); }
-  .cert-top-bar { height: 8px; background: linear-gradient(90deg, var(--color-primary), #0f2a44); }
-  .cert-content { padding: 40px 30px; }
-  .cert-title { font-size: 24px; font-weight: 700; color: var(--color-text-dark); margin-bottom: 24px; text-transform: uppercase; letter-spacing: 1px; text-align: center; }
-  .golden-badge { margin: 0 auto 24px; text-align: center; }
-  .badge-img { width: 220px; height: 220px; object-fit: cover; border-radius: 50%; box-shadow: 0 16px 40px rgba(255, 215, 0, 0.5); border: 6px solid #FFD700; }
-  .badge-grade { font-size: 14px; font-weight: 700; color: #8B6914; margin-top: 12px; text-transform: uppercase; letter-spacing: 1px; }
-  .badge-percent { font-size: 18px; font-weight: 700; color: #B8860B; margin-top: 4px; }
-  .cert-congrats { font-size: 22px; font-weight: 700; color: var(--color-text-dark); margin: 16px 0 8px; text-align: center; }
-  .cert-name { font-size: 20px; color: var(--color-text-dark); font-family: 'Georgia', serif; margin-bottom: 12px; text-align: center; }
-  .cert-score { font-size: 16px; color: var(--color-text-muted); margin-bottom: 8px; text-align: center; }
-  .cert-in { font-size: 14px; color: var(--color-text-light); margin-bottom: 4px; text-align: center; }
-  .cert-quiz { font-size: 18px; font-weight: 600; color: var(--color-primary); margin-bottom: 24px; text-align: center; }
-  .cert-footer { display: flex; justify-content: space-between; padding-top: 20px; border-top: 1px solid var(--color-border-light); color: var(--color-text-light); font-size: 12px; }
-  .preview-actions { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
-  .btn-download-preview { display: inline-flex; align-items: center; gap: 8px; padding: 12px 28px; background: linear-gradient(135deg, var(--color-primary), #0f2a44); color: #fff; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; box-shadow: var(--shadow-btn); }
-  .btn-download-preview:hover { color: #fff; text-decoration: none; }
-  .btn-back-preview { display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; background: #f5f5f5; color: var(--color-text-dark); border-radius: 10px; font-size: 14px; font-weight: 500; text-decoration: none; }
-  .btn-back-preview:hover { color: var(--color-text-dark); text-decoration: none; }
+  :root{
+    --cert-gold:#c5a059;
+    --cert-navy:#1e3a5f;
+    --cert-navy-dark:#0f2a44;
+    --cert-paper:#ffffff;
+    --cert-ink:#111827;
+    --cert-muted:#4b5563;
+    --cert-border:#e2e8f0;
+    --cert-shadow:0 24px 48px -12px rgba(30, 58, 95, 0.12);
+  }
+
+  .cert-page{ padding: 24px 0; background: var(--color-bg-primary); }
+  .cert-header-bar{ background: var(--color-bg-white); border-bottom: 1px solid var(--color-border-lighter); padding: 16px 0; position: sticky; top: 0; z-index: 10; }
+  .cert-header-inner{ max-width: 900px; margin: 0 auto; padding: 0 20px; display: flex; justify-content: center; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .section-label{ font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--color-primary); font-weight: 700; }
+  .section-title{ font-family: 'Playfair Display', serif; font-size: 1.5rem; color: var(--color-text-dark); margin: 0; font-weight: 700; letter-spacing: -0.5px; }
+  .quiz-code{ font-size: 0.85rem; background: var(--color-primary-light); color: var(--color-primary); padding: 4px 12px; border-radius: 20px; font-family: monospace; font-weight: 600; }
+
+  .cert-wrapper{ display: flex; justify-content: center; padding: 32px 20px; }
+  .certificate{ max-width: 720px; width: 100%; }
+  .cert-border{ position: relative; background: var(--cert-paper); border: 1px solid var(--color-border-light); border-radius: 24px; box-shadow: var(--cert-shadow); overflow: hidden; padding: 48px 40px; }
+  .cert-corner{ position: absolute; width: 24px; height: 24px; border: 2px solid var(--color-primary); }
+  .cert-corner.tl{ top: -2px; left: -2px; border-right: none; border-bottom: none; border-radius: 6px 0 0 0; }
+  .cert-corner.tr{ top: -2px; right: -2px; border-left: none; border-bottom: none; border-radius: 0 6px 0 0; }
+  .cert-corner.bl{ bottom: -2px; left: -2px; border-right: none; border-top: none; border-radius: 0 0 6px 0; }
+  .cert-corner.br{ bottom: -2px; right: -2px; border-left: none; border-top: none; border-radius: 0 0 0 6px; }
+  .cert-frame{ position: absolute; inset: 6px; border: 1px solid var(--color-border-light); border-radius: 18px; pointer-events: none; }
+
+  .cert-body{ position: relative; z-index: 2; text-align: center; }
+  .cert-seal{ width: 96px; height: 96px; margin: 0 auto 24px; background: linear-gradient(135deg, var(--cert-navy), var(--cert-navy-dark)); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 36px; box-shadow: 0 12px 32px rgba(30, 58, 95, 0.35); }
+  .cert-title{ font-family: 'Playfair Display', serif; font-size: 2rem; color: var(--cert-ink); margin: 0 0 8px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .cert-subtitle{ color: var(--cert-muted); font-size: 1rem; margin: 6px 0; line-height: 1.6; }
+  .cert-name{ font-family: 'Playfair Display', serif; font-size: 1.9rem; color: var(--cert-ink); margin: 14px 0 10px; font-weight: 700; }
+  .cert-quiz{ font-size: 1.25rem; color: var(--color-primary); font-weight: 600; margin: 10px 0 6px; font-family: 'Inter', sans-serif; }
+  .cert-score{ color: var(--cert-muted); font-size: 1rem; margin: 8px 0 24px; line-height: 1.6; }
+  .cert-score strong{ color: var(--cert-ink); font-weight: 700; }
+  .cert-score-percent{ color: var(--cert-gold); font-weight: 700; margin-left: 4px; }
+
+  .cert-badge{ display: inline-flex; align-items: center; gap: 8px; background: var(--color-bg-primary); border: 1px solid var(--color-border-light); border-radius: 14px; padding: 10px 20px; margin: 16px auto 0; font-size: 0.9rem; color: var(--cert-ink); font-weight: 600; max-fit-content: max-content; }
+  .badge-grade{ color: var(--color-text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .badge-percent{ color: var(--cert-navy); font-size: 1.1rem; font-weight: 700; font-family: 'Playfair Display', serif; }
+
+  .cert-footer-row{ display: flex; justify-content: space-between; gap: 24px; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--color-border-light); }
+  .cert-footer-cell{ flex: 1; }
+  .footer-label{ font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--color-text-light); font-weight: 600; }
+  .footer-value{ font-size: 0.95rem; color: var(--color-text-dark); font-weight: 600; margin-top: 4px; font-family: monospace; }
+
+  .cert-actions{ display: flex; justify-content: center; gap: 16px; padding: 32px 20px 60px; flex-wrap: wrap; }
+  .btn-cert-download{ display: inline-flex; align-items: center; gap: 8px; padding: 14px 32px; background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover)); color: #fff; border-radius: 14px; font-size: 0.95rem; font-weight: 600; text-decoration: none; box-shadow: var(--shadow-btn); transition: transform 0.2s, box-shadow 0.2s; }
+  .btn-cert-download:hover{ transform: translateY(-2px); box-shadow: var(--shadow-btn-hover); color: #fff; text-decoration: none; }
+  .btn-cert-back{ display: inline-flex; align-items: center; gap: 8px; padding: 14px 28px; background: var(--color-bg-white); color: var(--color-text-base); border: 1px solid var(--color-border-input); border-radius: 14px; font-size: 0.95rem; font-weight: 600; text-decoration: none; transition: all 0.2s; }
+  .btn-cert-back:hover{ border-color: var(--color-primary); color: var(--color-primary); background: var(--color-primary-light); text-decoration: none; }
+
+  @media (max-width: 640px){
+    .cert-border{ padding: 32px 24px; border-radius: 16px; }
+    .cert-title{ font-size: 1.6rem; }
+    .cert-name{ font-size: 1.5rem; }
+    .cert-quiz{ font-size: 1.1rem; }
+  }
 </style>
 
 {% endblock %}

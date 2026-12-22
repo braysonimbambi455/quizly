@@ -62,19 +62,21 @@
 
   <div class="certificate-section">
     <h3 class="section-title-sm"><i class="fa-solid fa-certificate"></i> Certificate of Achievement</h3>
-    <div class="certificate-preview">
-      <div class="cert-header">
-        <i class="fa-solid fa-award"></i>
-        <h4>Certificate of Achievement</h4>
-      </div>
-      <p class="cert-text">This certifies that</p>
+    <div class="certificate-preview modern-cert">
+      <div class="cert-seal"><i class="fa-solid fa-award"></i></div>
+      <h4 class="cert-title">Certificate of Achievement</h4>
+      <p class="cert-sub">This certifies that</p>
       <h2 class="cert-name">{{ username }}</h2>
-      <p class="cert-text">has successfully completed</p>
-      <h3 class="cert-quiz">{{ quiz.title }}</h3>
-      <p class="cert-text">with a score of <strong>{{ result.score }}/{{ result.total }} ({{ "%.0f"|format((result.score*1.0/result.total)*100) }}%)</strong></p>
-      <div class="cert-footer">
-        <span>Date: {{ result.taken_at }}</span>
-        <span>Code: {{ code }}</span>
+      <p class="cert-sub">has successfully completed</p>
+      <div class="cert-quiz">{{ quiz.title }}</div>
+      <p class="cert-score">Score: <strong>{{ result.score }} / {{ result.total }}</strong> <span class="cert-pct">({{ "%.0f"|format((result.score*1.0/result.total)*100) }}%)</span></p>
+      <div class="cert-badge">
+        <span class="badge-grade">Grade:</span>
+        <span class="badge-pct">{{ "%.0f"|format((result.score*1.0/result.total)*100) }}%</span>
+      </div>
+      <div class="cert-meta">
+        <div class="cert-meta-item"><span class="meta-label">Date</span><span class="meta-value">{{ result.taken_at }}</span></div>
+        <div class="cert-meta-item"><span class="meta-label">Quiz Code</span><span class="meta-value">{{ code }}</span></div>
       </div>
     </div>
     <div class="cert-actions">
@@ -153,21 +155,23 @@
   .section-title-sm { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--color-text-dark); margin: 0 0 20px; display: flex; align-items: center; gap: 10px; }
   .section-title-sm i { color: var(--color-primary); }
   .certificate-section { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--color-border-light); }
-  .certificate-preview { background: #fff; border: 2px solid var(--color-border-light); border-radius: 16px; padding: 40px; margin: 24px 0; }
-  .cert-header { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; }
-  .cert-header i { font-size: 32px; color: var(--color-primary); }
-  .cert-header h4 { margin: 0; color: var(--color-text-dark); }
-  .cert-text { margin: 8px 0; color: var(--color-text-muted); }
-  .cert-name { margin: 12px 0; color: var(--color-text-dark); font-family: 'Georgia', serif; }
-  .cert-quiz { margin: 12px 0; color: var(--color-primary); }
-  .cert-footer { display: flex; justify-content: space-between; margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--color-border-light); color: var(--color-text-light); font-size: 13px; }
-  .cert-actions { display: flex; justify-content: center; gap: 16px; margin-top: 16px; }
-  .review-section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--color-border-light); }
-  .review-card { background: #fff; border: 1px solid var(--color-border-light); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
-  .review-question { font-size: 15px; color: var(--color-text-dark); margin-bottom: 16px; }
-  .review-option { padding: 12px 16px; border-radius: 8px; display: flex; align-items: center; gap: 10px; }
-  .review-option.no-answer { background: #fef3c7; border: 2px dashed #fcd34d; color: #b86b00; justify-content: center; }
-  .cert-actions .btn-print, .cert-actions .btn-download { border-radius: 60px; }
+  .modern-cert{ background: var(--color-bg-white); border: 1px solid var(--color-border-light); border-radius: 20px; padding: 44px 32px; margin: 24px 0; text-align: center; position: relative; box-shadow: var(--shadow-lg); }
+  .modern-cert .cert-seal{ width: 72px; height: 72px; margin: 0 auto 20px; background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover)); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; box-shadow: 0 10px 28px rgba(30, 58, 95, 0.3); }
+  .modern-cert .cert-title{ font-family: 'Playfair Display', serif; font-size: 1.7rem; color: var(--color-text-dark); margin: 0 0 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .modern-cert .cert-sub{ color: var(--color-text-muted); font-size: 0.95rem; margin: 6px 0; line-height: 1.6; }
+  .modern-cert .cert-name{ font-family: 'Playfair Display', serif; font-size: 1.7rem; color: var(--color-text-dark); margin: 12px 0 10px; font-weight: 700; }
+  .modern-cert .cert-quiz{ font-size: 1.2rem; color: var(--color-primary); font-weight: 600; margin: 10px 0 6px; font-family: 'Inter', sans-serif; }
+  .modern-cert .cert-score{ color: var(--color-text-muted); font-size: 1rem; margin: 10px 0 22px; line-height: 1.6; }
+  .modern-cert .cert-score strong{ color: var(--color-text-dark); font-weight: 700; }
+  .modern-cert .cert-pct{ color: #c5a059; font-weight: 700; margin-left: 4px; }
+  .modern-cert .cert-badge{ display: inline-flex; align-items: center; gap: 8px; background: var(--color-bg-primary); border: 1px solid var(--color-border-light); border-radius: 14px; padding: 10px 20px; margin: 12px auto 0; font-size: 0.9rem; color: var(--color-text-dark); font-weight: 600; }
+  .modern-cert .badge-grade{ color: var(--color-text-light); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; }
+  .modern-cert .badge-pct{ color: var(--color-primary); font-size: 1.05rem; font-weight: 700; font-family: 'Playfair Display', serif; }
+  .modern-cert .cert-meta{ display: flex; justify-content: space-between; gap: 20px; margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--color-border-light); }
+  .modern-cert .cert-meta-item{ flex: 1; }
+  .modern-cert .meta-label{ font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1.2px; color: var(--color-text-light); font-weight: 600; }
+  .modern-cert .meta-value{ font-size: 0.9rem; color: var(--color-text-dark); font-weight: 600; margin-top: 4px; font-family: monospace; }
+  .cert-actions .btn-print, .cert-actions .btn-download{ border-radius: 60px; }
   .btn-back { display: inline-flex; align-items: center; gap: 6px; padding: 10px 20px; background: var(--color-bg-form); color: var(--color-text-base); border-radius: 16px; text-decoration: none; margin-top: 24px; }
   .btn-back:hover { background: var(--color-primary); color: #fff; text-decoration: none; }
 </style>

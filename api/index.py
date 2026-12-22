@@ -1170,34 +1170,6 @@ def certificate_pdf(code):
             flash("You have not taken this quiz", "error")
             return redirect(url_for("dashboard"))
 
-    from reportlab.lib.pagesizes import letter
-    from reportlab.pdfgen import canvas
-    from reportlab.lib.colors import HexColor
-    from flask import Response
-    import io
-
-    buf = io.BytesIO()
-    cv = canvas.Canvas(buf, pagesize=letter)
-    width, height = letter
-
-    cv.setFillColor(HexColor("#0d9488"))
-    cv.rect(0, height - 120, width, 120, fill=1, stroke=0)
-
-    cv.setFillColor(HexColor("#ffffff"))
-    cv.setFont("Helvetica-Bold", 28)
-    cv.drawCentredString(width / 2, height - 70, "Certificate of Achievement")
-
-    badge_path = os.path.join(os.path.dirname(__file__), '..', 'static', 'badge.jpg')
-    badge_size = 240
-    badge_x = (width - badge_size) / 2
-    badge_y = height - 280
-    if os.path.exists(badge_path):
-        try:
-            cv.drawImage(badge_path, badge_x, badge_y, width=badge_size,
-                         height=badge_size, preserveAspectRatio=True, mask='auto')
-        except Exception:
-            pass
-
     percentage = (r['score'] * 1.0 / r['total']) * 100 if r['total'] else 0
     if percentage >= 80:
         grade = "A"
@@ -1210,33 +1182,109 @@ def certificate_pdf(code):
     else:
         grade = "E"
 
-    cv.setFillColor(HexColor("#8B6914"))
-    cv.setFont("Helvetica-Bold", 20)
-    cv.drawCentredString(width / 2, badge_y - 40, f"GRADE: {grade}")
-    cv.setFont("Helvetica", 16)
-    cv.drawCentredString(width / 2, badge_y - 65, f"{percentage:.0f}%")
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.colors import HexColor
+    from flask import Response
+    import io
 
-    cv.setFillColor(HexColor("#333333"))
-    cv.setFont("Helvetica-Bold", 22)
-    cv.drawCentredString(width / 2, height - 540, "Congratulations!")
+    NAVY = HexColor("#1e3a5f")
+    NAVY_DARK = HexColor("#0f2a44")
+    GOLD = HexColor("#c5a059")
+    INK = HexColor("#111827")
+    MUTED = HexColor("#4b5563")
+    BORDER = HexColor("#e2e8f0")
+    PAPER = HexColor("#ffffff")
 
-    cv.drawCentredString(width / 2, height - 410, session.get("full_name") or session['username'])
-    cv.setFont("Helvetica-Bold", 16)
-    cv.drawCentredString(width / 2, height - 460,
-                         f"You scored {r['score']}/{r['total']} ({percentage:.0f}%)")
-    cv.setFont("Helvetica", 14)
-    cv.drawCentredString(width / 2, height - 500, "in")
-    cv.setFont("Helvetica-Bold", 16)
-    cv.drawCentredString(width / 2, height - 530, quiz['title'])
+    buf = io.BytesIO()
+    cv = canvas.Canvas(buf, pagesize=letter)
+    width, height = letter
 
-    cv.setFont("Helvetica", 11)
-    cv.setFillColor(HexColor("#888888"))
-    cv.drawCentredString(width / 2, height - 600, f"Completed on: {r['taken_at']}")
-    cv.drawCentredString(width / 2, height - 620, f"Quiz Code: {quiz['code']}")
-
-    cv.setStrokeColor(HexColor("#0d9488"))
+    # Outer paper + corner frame (matches certificate_preview.html)
+    cv.setFillColor(PAPER)
+    cv.rect(0, 0, width, height, fill=1, stroke=0)
+    cv.setStrokeColor(BORDER)
+    cv.setLineWidth(1)
+    cv.roundRect(40, 40, width - 80, height - 80, 18, stroke=1, fill=0)
+    cv.setStrokeColor(NAVY)
     cv.setLineWidth(2)
-    cv.line(100, 100, width - 100, 100)
+    corner = 26
+    cv.roundRect(52, 52, corner, corner, 6, stroke=1, fill=0)                      # top-left
+    cv.roundRect(width - 52 - corner, 52, corner, corner, 6, stroke=1, fill=0)     # top-right
+    cv.roundRect(52, height - 52 - corner, corner, corner, 6, stroke=1, fill=0)    # bottom-left
+    cv.roundRect(width - 52 - corner, height - 52 - corner, corner, corner, 6, stroke=1, fill=0)  # bottom-right
+    cv.setStrokeColor(BORDER)
+    cv.setLineWidth(1)
+    cv.roundRect(58, 58, width - 116, height - 116, 14, stroke=1, fill=0)          # inner frame
+
+    # Circular seal (replaces the badge.jpg star image)
+    seal_r = 44
+    seal_x = width / 2
+    seal_y = height - 130
+    cv.setFillColor(NAVY)
+    cv.circle(seal_x, seal_y, seal_r, fill=1, stroke=0)
+    cv.setFillColor(HexColor("#ffffff"))
+    cv.setFont("Helvetica-Bold", 26)
+    cv.drawCentredString(seal_x, seal_y - 9, "\u272d")  # award-ish glyph
+
+    # Title
+    cv.setFillColor(INK)
+    cv.setFont("Helvetica-Bold", 24)
+    cv.drawCentredString(width / 2, seal_y - seal_r - 34, "Certificate of Achievement")
+
+    # Subtitle
+    cv.setFillColor(MUTED)
+    cv.setFont("Helvetica", 12)
+    cv.drawCentredString(width / 2, seal_y - seal_r - 60, "This certifies that")
+
+    # Name
+    cv.setFillColor(INK)
+    cv.setFont("Helvetica-Bold", 22)
+    cv.drawCentredString(width / 2, seal_y - seal_r - 90, session.get("full_name") or session["username"])
+
+    # Subtitle
+    cv.setFillColor(MUTED)
+    cv.setFont("Helvetica", 12)
+    cv.drawCentredString(width / 2, seal_y - seal_r - 116, "has successfully completed the quiz")
+
+    # Quiz title
+    cv.setFillColor(NAVY)
+    cv.setFont("Helvetica-Bold", 17)
+    cv.drawCentredString(width / 2, seal_y - seal_r - 142, quiz['title'])
+
+    # Score
+    cv.setFillColor(MUTED)
+    cv.setFont("Helvetica", 12)
+    cv.drawCentredString(width / 2, seal_y - seal_r - 170, f"Score: {r['score']} / {r['total']}   ({percentage:.0f}%)")
+
+    # Grade badge (navy pill)
+    badge_text = f"Grade: {grade}  ({percentage:.0f}%)"
+    cv.setFont("Helvetica-Bold", 13)
+    badge_w = cv.stringWidth(badge_text, "Helvetica-Bold", 13) + 30
+    badge_x = (width - badge_w) / 2
+    badge_y = seal_y - seal_r - 200
+    cv.setFillColor(HexColor("#f0f4fb"))
+    cv.roundRect(badge_x, badge_y - 10, badge_w, 26, 8, fill=1, stroke=0)
+    cv.setStrokeColor(NAVY)
+    cv.setLineWidth(1)
+    cv.roundRect(badge_x, badge_y - 10, badge_w, 26, 8, fill=0, stroke=1)
+    cv.setFillColor(NAVY)
+    cv.drawCentredString(width / 2, badge_y + 2, badge_text)
+
+    # Meta row: Date | Quiz Code
+    meta_y = badge_y - 56
+    cv.setFillColor(MUTED)
+    cv.setFont("Helvetica-Bold", 8.5)
+    cv.drawCentredString(width / 2 - 150, meta_y - 14, "DATE")
+    cv.drawCentredString(width / 2 + 150, meta_y - 14, "QUIZ CODE")
+    cv.setFillColor(INK)
+    cv.setFont("Helvetica-Bold", 10.5)
+    cv.drawCentredString(width / 2 - 150, meta_y + 6, str(r['taken_at']))
+    cv.drawCentredString(width / 2 + 150, meta_y + 6, quiz['code'])
+
+    cv.setStrokeColor(BORDER)
+    cv.setLineWidth(1)
+    cv.line(width / 2 - 240, meta_y - 24, width / 2 + 240, meta_y - 24)
 
     cv.save()
     buf.seek(0)
